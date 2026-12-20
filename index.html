@@ -20,6 +20,12 @@ header img{width:44px;height:44px;border-radius:50%;object-fit:cover}
 header b{letter-spacing:2px}header b span{color:var(--gold)}header small{display:block;color:var(--mut);letter-spacing:2px}
 .btn{display:block;width:100%;padding:16px;border:0;border-radius:999px;font-size:17px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none}
 .btn-gold{background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.termos{border:1px solid #3a3220;border-radius:14px;padding:14px;margin:14px 0;background:#100e0a;text-align:left}
+.termos summary{color:var(--gold);font-weight:700;cursor:pointer}
+.termos ul{margin:10px 0;padding-left:20px;line-height:1.55;color:var(--mut)}
+.termos label{display:flex;gap:10px;align-items:flex-start;color:var(--txt);font-weight:700;cursor:pointer}
+.termos input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(--gold)}
 .btn-wa{background:var(--green);color:#04150a}
 .btn-ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2)}
 header .btn{width:auto;margin-left:auto;padding:10px 18px;font-size:15px}
@@ -202,8 +208,22 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
     <h2 id="modal-titulo">Assinar</h2>
     <p class="mut">Com qual barbeiro você fez a assinatura? Você só corta com ele.</p>
     <div id="lista-barbeiros"></div>
+    <div class="termos">
+      <details>
+        <summary>📋 Termos da assinatura — toque para ler</summary>
+        <ul>
+          <li>A assinatura é <b>mensal</b> e <b>renova todo mês automaticamente</b> (cobrança recorrente), independente de você usar ou não.</li>
+          <li>Para não renovar, é preciso <b>cancelar o plano</b>. Sem cancelamento, a cobrança continua todo mês.</li>
+          <li>Os cortes valem <b>só dentro do mês da assinatura</b> e <b>não acumulam</b> para o mês seguinte. Ex.: plano de 2 cortes, usou 1 — o outro não passa para o próximo mês.</li>
+          <li>Se não vier nenhuma vez no mês, <b>não tem direito a cortar no outro mês</b> por aquela mensalidade.</li>
+          <li>O corte da assinatura é <b>só com o barbeiro escolhido</b>.</li>
+          <li>A assinatura só ativa depois que o <b>barbeiro confirmar o pagamento</b> (comprovante/extrato).</li>
+        </ul>
+      </details>
+      <label><input type="checkbox" id="aceito-termos"> Li e aceito os termos da assinatura</label>
+    </div>
     <p id="modal-msg"></p>
-    <p><button class="btn btn-gold" id="confirmar-assinatura">Confirmar assinatura</button></p>
+    <p><button class="btn btn-gold" id="confirmar-assinatura" disabled>Confirmar assinatura</button></p>
     <p><button class="btn btn-ghost" id="fechar-modal">Cancelar</button></p>
   </div>
 </div>
@@ -587,6 +607,8 @@ window.abrirAssinatura = planoId => {
   barbeiroEscolhido = null;
   $('modal-titulo').textContent = 'Assinar ' + planoEscolhido.nome + ' — ' + brl(planoEscolhido.preco) + '/mês';
   $('modal-msg').textContent = '';
+  $('aceito-termos').checked = false;
+  $('confirmar-assinatura').disabled = true;
   $('lista-barbeiros').innerHTML = barbeiros.map(b =>
     `<button class="barbeiro-btn" data-id="${b.id}">${b.chefe ? '👑 ' : '✂️ '}${b.nome}${b.chefe ? ' (chefe)' : ''}</button>`).join('');
   document.querySelectorAll('.barbeiro-btn').forEach(btn => btn.onclick = () => {
@@ -596,14 +618,17 @@ window.abrirAssinatura = planoId => {
   $('modal-assinar').style.display = 'flex';
 };
 $('fechar-modal').onclick = () => $('modal-assinar').style.display = 'none';
+$('aceito-termos').onchange = e => $('confirmar-assinatura').disabled = !e.target.checked;
 $('confirmar-assinatura').onclick = async () => {
+  if (!$('aceito-termos').checked) { $('modal-msg').textContent = 'Aceite os termos da assinatura para continuar.'; return; }
   if (!barbeiroEscolhido) { $('modal-msg').textContent = 'Escolha o barbeiro.'; return; }
   const {data, error} = await db.rpc('assinar', {p_cliente:cliente.id, p_nome:cliente.nome,
     p_whats:cliente.whatsapp, p_plano:planoEscolhido.id, p_barbeiro:barbeiroEscolhido,
-    p_dispositivo:tokenDispositivo(cliente.whatsapp)});
+    p_dispositivo:tokenDispositivo(cliente.whatsapp), p_termos:true});
   if (error || !data.ok) {
     $('modal-msg').textContent = data && data.erro === 'codigo_necessario'
       ? '🔒 Confirme o código de segurança no seu cartão antes de assinar.'
+      : data && data.erro === 'termos_nao_aceitos' ? 'Aceite os termos da assinatura para continuar.'
       : 'Dados incorretos — confira nome e WhatsApp.';
     return;
   }
