@@ -277,8 +277,28 @@ const codigoHtml = c => c.codigo_pendente ? `<div class="codigo-box">
     <div class="codigo">${esc(c.codigo_pendente)}</div>
     <p class="mut">Ele pediu para abrir o cartão num celular novo. Mande o código no WhatsApp dele (vale 10 minutos).</p>
     <a class="btn btn-wa" target="_blank" rel="noopener" href="${waCliente(c.whatsapp,
-      'Olá, ' + c.nome + '! Seu código para abrir o cartão da Barbearia TW é: ' + c.codigo_pendente)}">Enviar código no WhatsApp do cliente</a>
-  </div>` : '';
+      'Olá, ' + c.nome + '! Seu código para abrir o cartão da Barbearia TW é: ' + c.codigo_pendente + ' (vale 10 minutos)')}">Enviar código no WhatsApp do cliente</a>
+  </div>` : `<div class="codigo-box">
+    <p class="mut">🔒 Sem código ativo para <b>${esc(c.nome)}</b> (o antigo pode ter vencido — vale só 10 minutos).</p>
+    <button class="btn btn-gold" data-gerar-codigo="${c.cliente_id}">🔒 Gerar código de acesso</button>
+  </div>`;
+// Barbeiro gera o código na hora, sem depender de o cliente pedir de novo.
+let clientesBusca = [];
+async function gerarCodigo(btn) {
+  const c = clientesBusca.find(x => x.cliente_id === btn.dataset.gerarCodigo);
+  if (!c) return;
+  btn.disabled = true; btn.textContent = 'Gerando código…';
+  const {data, error} = await db.rpc('barbeiro_gerar_codigo',
+    {p_token: sessao.token, p_cliente: c.cliente_id});
+  if (error || !data || !data.ok) {
+    btn.disabled = false; btn.textContent = '🔒 Gerar código de acesso';
+    alert('Não deu para gerar o código: ' +
+      ((data && data.erro) || 'tente de novo'));
+    return;
+  }
+  c.codigo_pendente = data.codigo;
+  btn.closest('.codigo-box').outerHTML = codigoHtml(c);
+}
 const dataFmt = d => d ? new Date(d).toLocaleString('pt-BR',
   {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
 const iconeCarimbo = t => t === 'indicacao' ? '👥' : t === 'resgate' ? '🎉' : '✂️';
@@ -304,6 +324,7 @@ async function buscarClientes(termo) {
   if (!data.clientes.length) {
     box.innerHTML = '<p class="mut">Nenhum cliente com esse nome.</p>'; return;
   }
+  clientesBusca = data.clientes;
   box.innerHTML = data.clientes.map(c => {
     const a = c.assinatura;
     const premio = c.carimbos >= 10
@@ -329,6 +350,8 @@ async function buscarClientes(termo) {
       <p>${esc(a.motivo)}</p>${info}${historicoHtml(c.historico)}${premio}
       ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
   }).join('');
+  box.querySelectorAll('[data-gerar-codigo]').forEach(btn =>
+    btn.onclick = () => gerarCodigo(btn));
   box.querySelectorAll('[data-carimbar]').forEach(btn =>
     btn.onclick = async () => {
       if (btn.dataset.avulso &&

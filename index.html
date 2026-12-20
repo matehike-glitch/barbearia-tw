@@ -91,8 +91,8 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
         <p><button class="btn btn-gold" id="btn-enviar-codigo-email">📧 Enviar código para meu e-mail</button></p>
       </div>
       <div id="codigo-barbeiro-area">
-        <p id="codigo-barbeiro-texto">Peça o <b>código de 6 dígitos</b> ao barbeiro no WhatsApp — ele manda para o seu número. Só precisa uma vez neste celular.</p>
-        <p><a class="btn btn-wa" id="pedir-codigo-wa" target="_blank" rel="noopener">Pedir o código ao barbeiro no WhatsApp</a></p>
+        <p id="codigo-barbeiro-texto">Peça o <b>código de 6 dígitos</b> ao barbeiro no WhatsApp — ele manda para o seu número. <b>O código vale só 10 minutos:</b> se vencer, toque no botão de novo que gera outro código. Só precisa uma vez neste celular.</p>
+        <p><a class="btn btn-wa" id="pedir-codigo-wa" target="_blank" rel="noopener">Pedir código novo ao barbeiro no WhatsApp</a></p>
       </div>
       <p id="codigo-sem-email" style="display:none"><button class="btn btn-ghost" id="btn-sem-acesso-email">Não tenho acesso ao e-mail — pedir ao barbeiro</button></p>
       <label for="codigo-input">Código recebido</label>
@@ -270,9 +270,15 @@ async function mostrarCodigo(nome, whats, dados) {
   document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
 }
 // Código reserva: o barbeiro vê na busca dele e manda no WhatsApp.
-function gerarCodigoBarbeiro() {
-  if (pendenteCodigo)
-    db.rpc('solicitar_codigo', {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp});
+// Vale 10 minutos; pedir de novo depois de vencer gera um código novo
+// (o barbeiro também pode gerar na hora na busca dele).
+async function gerarCodigoBarbeiro() {
+  if (!pendenteCodigo) return;
+  const {data, error} = await db.rpc('solicitar_codigo',
+    {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp});
+  $('codigo-msg').textContent = (!error && data && data.ok)
+    ? 'Código pedido! O barbeiro manda no seu WhatsApp — ele vale 10 minutos. Se vencer, toque em pedir de novo.'
+    : 'Não deu para pedir agora — tente de novo em 1 minuto.';
 }
 $('btn-sem-acesso-email').onclick = () => {
   modoCodigo = 'barbeiro';
@@ -319,7 +325,7 @@ $('btn-confirmar-codigo').onclick = async () => {
     {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp, p_codigo:codigo});
   if (error || !data.ok) {
     $('codigo-msg').textContent = data && data.erro === 'codigo_expirado'
-      ? 'O código venceu (vale 10 minutos). Peça outro no WhatsApp.'
+      ? 'O código venceu (vale só 10 minutos). Toque em “Pedir código novo” que gera outro.'
       : 'Código incorreto — confira e tente de novo.';
     return;
   }

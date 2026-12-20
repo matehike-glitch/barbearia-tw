@@ -197,8 +197,27 @@ const codigoHtml = c => c.codigo_pendente ? `<div class="codigo-box">
     🔒 Código de acesso: <span class="codigo">${escHtml(c.codigo_pendente)}</span><br>
     <small class="mut">Cliente pediu para abrir o cartão num celular novo (vale 10 minutos).</small><br>
     <a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${waCliente(c.whatsapp,
-      'Olá, ' + c.nome + '! Seu código para abrir o cartão da Barbearia TW é: ' + c.codigo_pendente)}">Enviar código no WhatsApp do cliente</a>
-  </div>` : '';
+      'Olá, ' + c.nome + '! Seu código para abrir o cartão da Barbearia TW é: ' + c.codigo_pendente + ' (vale 10 minutos)')}">Enviar código no WhatsApp do cliente</a>
+  </div>` : (c.cliente_id ? `<div class="codigo-box">
+    <small class="mut">🔒 Sem código ativo (o antigo pode ter vencido — vale só 10 minutos).</small><br>
+    <button class="btn btn-gold btn-sm" data-gerar-codigo="${c.cliente_id}">🔒 Gerar código de acesso</button>
+  </div>` : '');
+// Chefe gera o código na hora, sem depender de o cliente pedir de novo.
+async function gerarCodigo(btn) {
+  const c = clientesCache.find(x => x.cliente_id === btn.dataset.gerarCodigo);
+  if (!c) return;
+  btn.disabled = true; btn.textContent = 'Gerando código…';
+  const {data, error} = await db.rpc('barbeiro_gerar_codigo',
+    {p_token: sessao.token, p_cliente: c.cliente_id});
+  if (error || !data || !data.ok) {
+    btn.disabled = false; btn.textContent = '🔒 Gerar código de acesso';
+    alert('Não deu para gerar o código: ' +
+      ((data && data.erro) || 'tente de novo'));
+    return;
+  }
+  c.codigo_pendente = data.codigo;
+  renderClientes();
+}
 const escHtml = t => String(t ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function historicoHtml(hist) {
@@ -240,6 +259,8 @@ function renderClientes() {
     return `<div class="linha"><span><b>${escHtml(c.nome)}</b>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}<br>
       <small class="mut">${c.whatsapp} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small>${historicoHtml(c.historico)}</span></div>`;
   }).join('');
+  $('lista-clientes').querySelectorAll('[data-gerar-codigo]').forEach(btn =>
+    btn.onclick = () => gerarCodigo(btn));
 }
 $('busca-cliente').addEventListener('input', renderClientes);
 let assinaturasCache = [];
