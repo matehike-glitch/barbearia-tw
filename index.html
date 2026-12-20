@@ -85,7 +85,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
 <header>
   <img src="logo.png" alt="Barbearia TW">
   <div><b>BARBEARIA <span>TW</span></b><small>THIAGO WILLIAN</small></div>
-  <a class="btn btn-wa" id="wa-topo" target="_blank" rel="noopener">WhatsApp</a>
+  <a class="btn btn-wa" id="wa-topo">WhatsApp</a>
 </header>
 <div class="wrap">
   <div class="card">
@@ -100,7 +100,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
     <div style="font-size:30px;letter-spacing:8px">✂️💈🪒</div>
     <p id="promo-texto"></p>
     <p class="mut" id="promo-validade"></p>
-    <a class="btn btn-wa" id="promo-cta" target="_blank" rel="noopener">Quero essa promoção 💈</a>
+    <a class="btn btn-wa" id="promo-cta">Quero essa promoção 💈</a>
   </div>
 
   <section class="card" id="cadastro">
@@ -123,7 +123,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
       </div>
       <div id="codigo-barbeiro-area">
         <p id="codigo-barbeiro-texto">Peça o <b>código de 6 dígitos</b> ao barbeiro no WhatsApp — ele manda para o seu número. <b>O código vale só 10 minutos:</b> se vencer, toque no botão de novo que gera outro código. Só precisa uma vez neste celular.</p>
-        <p><a class="btn btn-wa" id="pedir-codigo-wa" target="_blank" rel="noopener">Pedir código novo ao barbeiro no WhatsApp</a></p>
+        <p><a class="btn btn-wa" id="pedir-codigo-wa">Pedir código novo ao barbeiro no WhatsApp</a></p>
       </div>
       <p id="codigo-sem-email" style="display:none"><button class="btn btn-ghost" id="btn-sem-acesso-email">Não tenho acesso ao e-mail — pedir ao barbeiro</button></p>
       <label for="codigo-input">Código recebido</label>
@@ -154,7 +154,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
       <div id="assinatura-box"></div>
       <div id="qrcode"></div>
       <p class="mut" style="text-align:center">Mostre este QR Code ao barbeiro a cada visita: ele lê e o carimbo cai sozinho aqui.</p>
-      <p><a class="btn btn-wa" id="pedir-carimbo" target="_blank" rel="noopener">Pedir meu carimbo no WhatsApp</a></p>
+      <p><a class="btn btn-wa" id="pedir-carimbo">Pedir meu carimbo no WhatsApp</a></p>
       <p style="text-align:center"><button class="btn btn-ghost" id="trocar-cadastro" style="width:auto;padding:8px 18px;font-size:14px;opacity:.75">⇄ Trocar cadastro</button></p>
     </div>
   </section>
@@ -167,7 +167,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
   <section class="card" id="indique">
     <h2>Indique um amigo, <span class="gold">ganhe carimbo 👥</span></h2>
     <p>Envie seu link de indicação: <b>amigo que assinar e pagar vale 1 carimbo 👥 automático</b> no seu cartão (corte é ✂️, indicação é 👥). Fez só serviço avulso? Peça o bônus manual ao barbeiro.</p>
-    <p><a class="btn btn-wa" id="indicar-wa" target="_blank" rel="noopener">Indicar pelo WhatsApp</a></p>
+    <p><a class="btn btn-wa" id="indicar-wa">Indicar pelo WhatsApp</a></p>
     <p><button class="btn btn-ghost" id="copiar-indicacao">Copiar link de indicação</button></p>
     <p class="mut" id="indique-dica">Crie seu cartão acima para gerar seu link.</p>
   </section>
@@ -216,7 +216,11 @@ const brl = v => Number(v).toLocaleString('pt-BR', {style:'currency', currency:'
 const agoraFmt = () => new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
 const comprovanteLink = (nome, plano, valor) => waLink(
   `Olá! Sou ${nome}. Já paguei o plano ${plano} (${brl(valor)}) da Barbearia TW em ${agoraFmt()}. Segue meu comprovante 👇`);
-const waLink = txt => 'https://wa.me/' + (config ? config.whatsapp : '5569993451539') + '?text=' + encodeURIComponent(txt);
+const waLink = txt => {
+  let d = String(config && config.whatsapp ? config.whatsapp : '5569993451539').replace(/\D/g, '');
+  if (d.length <= 11) d = '55' + d;
+  return 'whatsapp://send?phone=' + d + '&text=' + encodeURIComponent(txt);
+};
 
 async function carregar() {
   if (!db) { $('aviso-config').style.display = 'block'; return; }
@@ -531,7 +535,7 @@ async function atualizarCartao() {
   new QRCode($('qrcode'), {text: cliente.id, width:180, height:180});
   $('pedir-carimbo').href = waLink(`Olá! Sou ${cliente.nome}, do cartão fidelidade da Barbearia TW. Vim cortar e quero meu carimbo!`);
   const link = location.origin + location.pathname + '?indicacao=' + cliente.codigo;
-  $('indicar-wa').href = 'https://wa.me/?text=' + encodeURIComponent(
+  $('indicar-wa').href = 'whatsapp://send?text=' + encodeURIComponent(
     `Fala! Indico a Barbearia TW pra você: planos mensais de corte e cartão fidelidade. Assina pelo meu link: ${link}`);
   $('copiar-indicacao').onclick = () => { navigator.clipboard.writeText(link); alert('Link de indicação copiado!'); };
   $('indique-dica').textContent = 'Seu código de indicação: ' + cliente.codigo;
@@ -545,7 +549,7 @@ window.enviarComprovante = async link => {
     await db.rpc('cliente_enviar_comprovante', {p_cliente:cliente.id, p_nome:cliente.nome,
       p_whats:cliente.whatsapp, p_dispositivo:tokenDispositivo(cliente.whatsapp)});
   } catch(e) {}
-  window.open(link, '_blank', 'noopener');
+  location.href = link;
 };
 window.abrirAssinatura = planoId => {
   if (!cliente) {
@@ -581,7 +585,7 @@ $('confirmar-assinatura').onclick = async () => {
   const linkPagamento = data.pagamento_link || planoEscolhido.pagamento_link || '';
   $('modal-msg').innerHTML = (linkPagamento
     ? `Assinatura criada! <a class="gold" href="${linkPagamento.replace(/"/g,'&quot;')}" target="_blank" rel="noopener">Pagar na InfinitePay</a> e depois envie o comprovante: seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`
-    : `Assinatura criada! <a class="gold" href="${waLink('Olá! Sou ' + cliente.nome + ' e acabei de assinar o plano ' + planoEscolhido.nome + ' (' + brl(planoEscolhido.preco) + '/mês) pelo app. Como faço o pagamento?')}" target="_blank" rel="noopener">Combinar o pagamento pelo WhatsApp</a> — seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`)
+    : `Assinatura criada! <a class="gold" href="${waLink('Olá! Sou ' + cliente.nome + ' e acabei de assinar o plano ' + planoEscolhido.nome + ' (' + brl(planoEscolhido.preco) + '/mês) pelo app. Como faço o pagamento?')}">Combinar o pagamento pelo WhatsApp</a> — seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`)
     + `<p><button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(cliente.nome, planoEscolhido.nome, planoEscolhido.preco)}')">Já paguei — enviar comprovante no WhatsApp</button></p>`;
   await atualizarCartao();
 };

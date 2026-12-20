@@ -206,12 +206,12 @@ const fotoMiniHtml = (foto, nome) => (typeof foto === 'string' && foto.startsWit
 const waCliente = (whats, txt) => {
   let d = String(whats ?? '').replace(/\D/g, '');
   if (d.length <= 11) d = '55' + d;
-  return 'https://wa.me/' + d + '?text=' + encodeURIComponent(txt);
+  return 'whatsapp://send?phone=' + d + '&text=' + encodeURIComponent(txt);
 };
 const codigoHtml = c => c.codigo_pendente ? `<div class="codigo-box">
     🔒 Código de acesso: <span class="codigo">${escHtml(c.codigo_pendente)}</span><br>
     <small class="mut">Cliente pediu para abrir o cartão num celular novo (vale 10 minutos).</small><br>
-    <a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${waCliente(c.whatsapp,
+    <a class="btn btn-wa btn-sm" href="${waCliente(c.whatsapp,
       'Olá, ' + c.nome + '! Seu código para abrir o cartão da Barbearia TW é: ' + c.codigo_pendente + ' (vale 10 minutos)')}">Enviar código no WhatsApp do cliente</a>
   </div>` : (c.cliente_id ? `<div class="codigo-box">
     <small class="mut">🔒 Sem código ativo (o antigo pode ter vencido — vale só 10 minutos).</small><br>
