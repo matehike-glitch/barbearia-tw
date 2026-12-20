@@ -126,11 +126,24 @@ function resultado(ok, html) {
   r.className = 'box ' + (ok ? 'green' : 'red');
   r.innerHTML = html;
 }
-async function carimbarCliente(clienteId) {
-  const {data, error} = await db.rpc('carimbar', {p_token: sessao.token, p_cliente: clienteId});
+async function carimbarCliente(clienteId, avulso) {
+  const {data, error} = await db.rpc('carimbar',
+    {p_token: sessao.token, p_cliente: clienteId, p_avulso: !!avulso});
   if (error) { resultado(false, '<h3>Erro</h3><p>' + error.message + '</p>'); return; }
-  if (!data.ok) { resultado(false, `<h3>✕ NÃO PODE CORTAR</h3><p>${data.erro}</p><p class="mut">O corte/carimbo NÃO foi registrado.</p>`); return; }
-  resultado(true, `<h3>✓ PODE CORTAR — Carimbado! ✂️</h3>
+  if (!data.ok && data.erro === 'confirmar_avulso') {
+    const motivo = data.motivo ? data.cliente + ': ' + data.motivo + '.\n' : '';
+    if (confirm(motivo + 'Cliente sem plano ativo — carimbar como corte avulso?'))
+      return carimbarCliente(clienteId, true);
+    resultado(false, '<h3>Carimbo não registrado</h3><p class="mut">Você cancelou o carimbo avulso.</p>');
+    return;
+  }
+  if (!data.ok) {
+    resultado(false, data.erro === 'dados_incorretos'
+      ? '<h3>⚠️ Dados incorretos</h3><p>Confira os dados do cliente e tente novamente.</p>'
+      : `<h3>✕ NÃO PODE CORTAR</h3><p>${data.erro}</p><p class="mut">O corte/carimbo NÃO foi registrado.</p>`);
+    return;
+  }
+  resultado(true, `<h3>${data.avulso ? '✓ Corte avulso carimbado! ✂️' : '✓ PODE CORTAR — corte do plano carimbado! ✂️'}</h3>
     <p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.<br>Carimbado por ${data.barbeiro}.</p>
     <p class="mut">O cartão no celular do cliente já atualizou sozinho.</p>`);
 }
@@ -210,18 +223,28 @@ $('btn-camera').onclick = async () => {
   }
   resultado(false, '<h3>Câmera não abriu</h3><p>Permita o uso da câmera ou use a busca 🔍 / o carimbo manual.</p>');
 };
-$('btn-manual').onclick = async () => {
+async function carimbarManual(avulso) {
   const {data, error} = await db.rpc('carimbar_manual',
-    {p_token: sessao.token, p_nome: $('manual-nome').value, p_whats: $('manual-whats').value});
+    {p_token: sessao.token, p_nome: $('manual-nome').value,
+     p_whats: $('manual-whats').value, p_avulso: !!avulso});
   if (error) { resultado(false, '<h3>Erro</h3><p>' + error.message + '</p>'); return; }
+  if (!data.ok && data.erro === 'confirmar_avulso') {
+    const motivo = data.motivo ? data.cliente + ': ' + data.motivo + '.\n' : '';
+    if (confirm(motivo + 'Cliente sem plano ativo — carimbar como corte avulso?'))
+      return carimbarManual(true);
+    resultado(false, '<h3>Carimbo não registrado</h3><p class="mut">Você cancelou o carimbo avulso.</p>');
+    return;
+  }
   if (!data.ok) {
     resultado(false, data.erro === 'dados_incorretos'
       ? '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp do cliente e tente novamente.</p>'
       : `<h3>✕ NÃO PODE CORTAR</h3><p>${data.erro}</p>`);
     return;
   }
-  resultado(true, `<h3>✓ Carimbado! ✂️</h3><p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.</p>`);
-};
+  resultado(true, `<h3>${data.avulso ? '✓ Corte avulso carimbado! ✂️' : '✓ Corte do plano carimbado! ✂️'}</h3>
+    <p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.</p>`);
+}
+$('btn-manual').onclick = () => carimbarManual(false);
 $('btn-bonus').onclick = async () => {
   const {data, error} = await db.rpc('bonus_indicacao_manual',
     {p_token: sessao.token, p_nome: $('manual-nome').value, p_whats: $('manual-whats').value});
@@ -255,7 +278,7 @@ async function buscarClientes(termo) {
     if (!a) return `<div class="cliente">
       <h3>${esc(c.nome)}</h3>
       <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>
-      <button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar ✂️ (serviço avulso)</button></div>`;
+      <button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button></div>`;
     const cortes = a.cortes_mes == null
       ? `${a.cortes_usados} cortes usados · ilimitado`
       : `${a.cortes_usados} de ${a.cortes_mes} cortes usados · restam ${a.cortes_restantes}`;
@@ -265,14 +288,20 @@ async function buscarClientes(termo) {
     if (a.pode_cortar_comigo) return `<div class="cliente verde">
       <h3>${esc(c.nome)}</h3>
       <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}
-      <button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar ✂️</button></div>`;
+      <button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar corte do plano ✂️</button></div>`;
     return `<div class="cliente vermelho">
       <h3>${esc(c.nome)}</h3>
-      <p class="status-nao">✕ Não pode cortar</p>
-      <p>${esc(a.motivo)}</p>${info}</div>`;
+      <p class="status-nao">✕ Não pode cortar pelo plano</p>
+      <p>${esc(a.motivo)}</p>${info}
+      <button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button></div>`;
   }).join('');
   box.querySelectorAll('[data-carimbar]').forEach(btn =>
-    btn.onclick = async () => { await carimbarCliente(btn.dataset.carimbar); buscarClientes($('busca').value.trim()); });
+    btn.onclick = async () => {
+      if (btn.dataset.avulso &&
+          !confirm('Cliente sem plano ativo — carimbar como corte avulso?')) return;
+      await carimbarCliente(btn.dataset.carimbar, !!btn.dataset.avulso);
+      buscarClientes($('busca').value.trim());
+    });
 }
 
 carregar();
