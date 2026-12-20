@@ -15,7 +15,7 @@
 .wrap{max-width:640px;margin:0 auto;padding:18px 16px 70px}
 .card{background:var(--card);border:1px solid #2a2416;border-radius:20px;padding:22px;margin:16px 0}
 h1{font-size:28px}h2{margin:4px 0 12px}.gold{color:var(--gold)}.mut{color:var(--mut)}
-.btn{display:block;width:100%;padding:15px;border:0;border-radius:999px;font-size:16px;font-weight:700;cursor:pointer;text-align:center;margin:10px 0}
+.btn{display:block;width:100%;padding:15px;border:0;border-radius:999px;font-size:16px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;margin:10px 0}
 .btn-gold{background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503}
 .btn-ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2)}
 .btn-sm{width:auto;display:inline-block;padding:8px 16px;font-size:14px}
@@ -31,6 +31,7 @@ a{color:var(--gold)}
   <h1>👑 Painel do <span class="gold">chefe</span></h1>
 
   <section class="card" id="tela-login">
+    <a class="btn btn-ghost" href="index.html">← Voltar para a página inicial</a>
     <h2>Painel protegido</h2>
     <div id="chefe-area"><p class="mut">Carregando…</p></div>
     <div id="pin-area" style="display:none">
@@ -45,6 +46,7 @@ a{color:var(--gold)}
     <div class="card">
       <p>Logado como <b class="gold" id="logado-nome"></b></p>
       <button class="btn btn-ghost" id="btn-bloquear">Bloquear</button>
+      <p class="mut"><a href="index.html">← Voltar para a página inicial</a> · <a href="barbeiro.html">Modo Barbeiro</a></p>
       <p class="mut">Tudo que você mudar aqui vale para todos os celulares na hora.</p>
     </div>
 
@@ -160,14 +162,18 @@ async function mostrarPainel() {
     : '<p class="mut">Nenhum funcionário cadastrado ainda.</p>';
   await listar();
 }
+const brl = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const dataFmt = d => d ? new Date(d).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : '';
 async function listar() {
   const {data, error} = await db.rpc('chefe_listar', {p_token: sessao.token});
   if (error || !data.ok) return;
   $('lista-assinaturas').innerHTML = data.assinaturas.length ? data.assinaturas.map(a => `
     <div class="linha"><span><b>${a.cliente}</b> — ${a.plano}<br>
-    <small class="mut">Barbeiro: ${a.barbeiro} · ${a.pagamento_status === 'pago' ? 'pago ✅' : 'pagamento pendente ⏳'} · ${a.cortes_usados} cortes usados</small></span>
+    <small class="mut">Barbeiro: ${a.barbeiro} · ${a.pagamento_status === 'pago' ? 'pago ✅' : 'pagamento pendente ⏳'} · ${a.cortes_usados} cortes usados</small>
+    ${a.pagamento_status !== 'pago' ? `<br><small>💰 Valor a conferir: <b>${brl(a.preco)}</b>${a.criado_em ? ' · assinou em ' + dataFmt(a.criado_em) : ''}<br>
+    Confira no extrato da InfinitePay (nome e valor) ou no comprovante do WhatsApp antes de confirmar.</small>` : ''}</span>
     ${a.pagamento_status !== 'pago'
-      ? `<button class="btn btn-gold btn-sm" onclick="confirmarPago('${a.id}')">Confirmar pagamento</button>` : ''}
+      ? `<button class="btn btn-gold btn-sm" onclick="confirmarPago('${a.id}')">Conferi — confirmar pagamento</button>` : ''}
     </div>`).join('') : '<p class="mut">Nenhuma assinatura ainda.</p>';
   const agora = Date.now();
   $('lista-clientes').innerHTML = data.clientes.length ? data.clientes.map(c => {
