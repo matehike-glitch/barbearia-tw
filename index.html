@@ -53,6 +53,32 @@ input,select,textarea{width:100%;padding:15px;border-radius:14px;border:1px soli
 @keyframes celebrar{0%,100%{background-position:0% 50%;transform:scale(1)}50%{background-position:100% 50%;transform:scale(1.02)}}
 @keyframes pular{from{transform:translateY(0)}to{transform:translateY(-6px)}}
 footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold)}
+/* Promoção do dia em destaque */
+#promo{position:relative;overflow:hidden;text-align:center;border:2px solid var(--gold);
+ background:radial-gradient(120% 160% at 50% 0%,#3a2c07 0%,#1d1605 55%,#100e0a 100%);
+ box-shadow:0 0 0 1px #6b5514,0 0 28px rgba(227,188,74,.45),inset 0 0 40px rgba(227,188,74,.12);
+ animation:promoPulso 2.2s ease-in-out infinite}
+#promo::before{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(115deg,transparent 30%,rgba(255,230,150,.28) 48%,rgba(255,255,255,.45) 50%,rgba(255,230,150,.28) 52%,transparent 70%);
+ background-size:250% 100%;animation:promoBrilho 3.2s ease-in-out infinite}
+#promo>*{position:relative}
+@keyframes promoPulso{0%,100%{box-shadow:0 0 0 1px #6b5514,0 0 18px rgba(227,188,74,.35),inset 0 0 40px rgba(227,188,74,.10)}
+ 50%{box-shadow:0 0 0 2px var(--gold),0 0 42px rgba(227,188,74,.75),inset 0 0 55px rgba(227,188,74,.22)}}
+@keyframes promoBrilho{0%{background-position:120% 0}55%,100%{background-position:-120% 0}}
+.promo-selo{display:inline-block;background:linear-gradient(180deg,#ff7a3c,#e63b12);color:#fff;
+ font-weight:900;letter-spacing:2px;font-size:15px;padding:8px 20px;border-radius:999px;
+ box-shadow:0 4px 18px rgba(230,59,18,.55);animation:promoSelo 1s ease-in-out infinite alternate}
+@keyframes promoSelo{from{transform:scale(1) rotate(-1.5deg)}to{transform:scale(1.09) rotate(1.5deg)}}
+#promo-titulo{font-size:32px;margin:14px 0 4px;text-transform:uppercase;letter-spacing:1px;
+ background:linear-gradient(180deg,#fff3c4,#f6dc8a 45%,var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#promo-texto{font-size:23px;font-weight:800;line-height:1.35;margin:10px 0}
+#promo-texto .promo-preco{display:inline-block;font-size:38px;font-weight:900;color:var(--gold);
+ text-shadow:0 0 18px rgba(227,188,74,.8);vertical-align:middle}
+#promo-validade{font-size:16px}
+#promo-cta{margin-top:16px;font-size:19px;padding:18px;box-shadow:0 6px 22px rgba(34,197,94,.45);
+ animation:promoSelo 1.2s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){
+ #promo,#promo::before,.promo-selo,#promo-cta,.celebracao,.celebracao .confete{animation:none!important}}
 </style>
 </head>
 <body>
@@ -69,9 +95,12 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
   </div>
 
   <div class="card" id="promo" style="display:none">
-    <h2 class="gold" id="promo-titulo"></h2>
-    <p id="promo-texto" style="font-size:19px"></p>
+    <span class="promo-selo">🔥 SÓ HOJE 🔥</span>
+    <h2 id="promo-titulo"></h2>
+    <div style="font-size:30px;letter-spacing:8px">✂️💈🪒</div>
+    <p id="promo-texto"></p>
     <p class="mut" id="promo-validade"></p>
+    <a class="btn btn-wa" id="promo-cta" target="_blank" rel="noopener">Quero essa promoção 💈</a>
   </div>
 
   <section class="card" id="cadastro">
@@ -198,9 +227,17 @@ async function carregar() {
   $('wa-topo').href = waLink('Olá, Barbearia TW! Quero agendar um horário.');
   if (config && config.promo_ativa) {
     $('promo').style.display = 'block';
-    $('promo-titulo').textContent = config.promo_titulo;
-    $('promo-texto').textContent = config.promo_texto;
+    $('promo-titulo').textContent = config.promo_titulo || 'Promoção do dia';
+    // destaca o preço (R$ ...) dentro do texto livre da promoção
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    $('promo-texto').innerHTML = esc(config.promo_texto)
+      .replace(/R\$\s?[\d.,]+/g, m => `<span class="promo-preco">${m}</span>`);
     $('promo-validade').textContent = config.promo_validade;
+    $('promo-cta').href = waLink(
+      `Olá, Barbearia TW! 🔥 Quero a promoção do dia: ${config.promo_texto}` +
+      (config.promo_validade ? ` (${config.promo_validade})` : '') +
+      '. Pode agendar meu horário?');
   }
   $('info-horario').textContent = config ? config.horario : '';
   $('info-endereco').textContent = config ? config.endereco : '';
