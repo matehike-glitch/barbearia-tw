@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barbearia TW — Modo Barbeiro</title>
+<meta name="theme-color" content="#0d0c09">
+<link rel="icon" href="logo.jpg">
+<style>
+:root{--bg:#0d0c09;--card:#171410;--gold:#e3bc4a;--gold2:#cfa437;--txt:#f5edd8;--mut:#bcb091;--green:#22c55e;--red:#ff6b5e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:18px 16px 70px}
+.card{background:var(--card);border:1px solid #2a2416;border-radius:20px;padding:22px;margin:16px 0}
+h1{font-size:28px}h2{margin:4px 0 12px}.gold{color:var(--gold)}.mut{color:var(--mut)}
+.btn{display:block;width:100%;padding:16px;border:0;border-radius:999px;font-size:17px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;margin:10px 0}
+.btn-gold{background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503}
+.btn-wa{background:var(--green);color:#04150a}
+.btn-ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2)}
+label{display:block;margin:14px 0 6px;color:var(--mut)}
+input{width:100%;padding:15px;border-radius:14px;border:1px solid #3a3220;background:#0f0d09;color:var(--txt);font-size:17px}
+.chefe-btn{width:100%;padding:26px;border-radius:18px;border:2px solid var(--gold);background:#241d0c;color:var(--txt);font-size:24px;font-weight:800;cursor:pointer}
+.barbeiro-btn{width:100%;text-align:left;padding:18px;margin:10px 0;border-radius:14px;border:1px solid #3a3220;background:#100e0a;color:var(--txt);font-size:18px;cursor:pointer}
+.box{border-radius:18px;padding:20px;margin:16px 0;display:none}
+.box.green{border:2px solid var(--green);background:#06240f;display:block}
+.box.red{border:2px solid var(--red);background:#2a0d0a;display:block}
+#reader{border-radius:16px;overflow:hidden}
+a{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>✂️ Modo <span class="gold">Barbeiro</span></h1>
+
+  <section class="card" id="tela-login">
+    <h2>Quem é você?</h2>
+    <div id="lista-pessoas"><p class="mut">Carregando…</p></div>
+    <div id="pin-area" style="display:none">
+      <label id="pin-label" for="pin">PIN</label>
+      <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+      <button class="btn btn-gold" id="btn-entrar">Entrar</button>
+      <p class="mut" id="login-msg"></p>
+    </div>
+  </section>
+
+  <section id="tela-modo" style="display:none">
+    <div class="card">
+      <p>Logado como <b class="gold" id="logado-nome"></b> <span class="mut">(sessão de 12 horas)</span></p>
+      <button class="btn btn-gold" id="btn-camera">📷 Ler QR Code do cliente</button>
+      <div id="reader"></div>
+      <label for="manual-nome">Ou carimbo manual — nome do cliente</label>
+      <input id="manual-nome" placeholder="Nome completo">
+      <label for="manual-whats">WhatsApp do cliente</label>
+      <input id="manual-whats" inputmode="tel" placeholder="(69) 9 9999-9999">
+      <button class="btn btn-gold" id="btn-manual">Carimbar ✂️</button>
+      <button class="btn btn-ghost" id="btn-bonus">Bônus indicação 👥 (serviço avulso)</button>
+      <div class="box" id="resultado"></div>
+      <button class="btn btn-ghost" id="btn-bloquear">Bloquear / trocar de barbeiro</button>
+      <p class="mut"><a href="index.html">← Voltar ao app do cliente</a> · <a href="admin.html">Painel do chefe</a></p>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cfgOk = window.TW_CONFIG && !TW_CONFIG.SUPABASE_URL.includes('COLE_AQUI');
+const db = cfgOk ? supabase.createClient(TW_CONFIG.SUPABASE_URL, TW_CONFIG.SUPABASE_ANON_KEY) : null;
+let pessoa = null, sessao = JSON.parse(localStorage.getItem('tw_sessao') || 'null'), scanner = null;
+
+function sessaoValida() {
+  return sessao && sessao.token && new Date(sessao.expira_em) > new Date();
+}
+async function carregar() {
+  if (!db) { $('lista-pessoas').innerHTML = '<p>⚠️ Ligue o banco no arquivo config.js primeiro.</p>'; return; }
+  if (sessaoValida()) { mostrarModo(); return; }
+  localStorage.removeItem('tw_sessao'); sessao = null;
+  const {data} = await db.rpc('listar_barbeiros');
+  const chefe = (data || []).find(b => b.chefe);
+  const funcs = (data || []).filter(b => !b.chefe);
+  $('lista-pessoas').innerHTML =
+    (chefe ? `<button class="chefe-btn" data-id="${chefe.id}" data-nome="${chefe.nome}">👑 ${chefe.nome}<br><small class="gold">Barbeiro chefe</small></button>` : '') +
+    (funcs.length ? funcs.map(b =>
+      `<button class="barbeiro-btn" data-id="${b.id}" data-nome="${b.nome}">✂️ ${b.nome}</button>`).join('')
+      : '<p class="mut">Nenhum barbeiro funcionário cadastrado ainda.</p>');
+  document.querySelectorAll('[data-id]').forEach(btn => btn.onclick = () => {
+    pessoa = {id: btn.dataset.id, nome: btn.dataset.nome};
+    $('pin-area').style.display = 'block';
+    $('pin-label').textContent = 'PIN de ' + pessoa.nome;
+    $('pin').value = ''; $('pin').focus();
+  });
+}
+$('btn-entrar').onclick = async () => {
+  const {data, error} = await db.rpc('login_barbeiro', {p_barbeiro: pessoa.id, p_pin: $('pin').value});
+  if (error || !data.ok) { $('login-msg').textContent = 'PIN incorreto para ' + pessoa.nome + ' — só entra com o PIN dele.'; return; }
+  sessao = data; localStorage.setItem('tw_sessao', JSON.stringify(sessao));
+  mostrarModo();
+};
+function mostrarModo() {
+  $('tela-login').style.display = 'none';
+  $('tela-modo').style.display = 'block';
+  $('logado-nome').textContent = sessao.nome + (sessao.chefe ? ' (chefe)' : '');
+}
+$('btn-bloquear').onclick = () => { localStorage.removeItem('tw_sessao'); location.reload(); };
+
+function resultado(ok, html) {
+  const r = $('resultado');
+  r.className = 'box ' + (ok ? 'green' : 'red');
+  r.innerHTML = html;
+}
+async function carimbarCliente(clienteId) {
+  const {data, error} = await db.rpc('carimbar', {p_token: sessao.token, p_cliente: clienteId});
+  if (error) { resultado(false, '<h3>Erro</h3><p>' + error.message + '</p>'); return; }
+  if (!data.ok) { resultado(false, `<h3>✕ NÃO PODE CORTAR</h3><p>${data.erro}</p><p class="mut">O corte/carimbo NÃO foi registrado.</p>`); return; }
+  resultado(true, `<h3>✓ PODE CORTAR — Carimbado! ✂️</h3>
+    <p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.<br>Carimbado por ${data.barbeiro}.</p>
+    <p class="mut">O cartão no celular do cliente já atualizou sozinho.</p>`);
+}
+$('btn-camera').onclick = async () => {
+  if (scanner) { await scanner.stop().catch(()=>{}); scanner = null; $('reader').innerHTML=''; return; }
+  scanner = new Html5Qrcode('reader');
+  try {
+    await scanner.start({facingMode:'environment'}, {fps:10, qrbox:240}, async texto => {
+      await scanner.stop().catch(()=>{}); scanner = null; $('reader').innerHTML='';
+      carimbarCliente(texto.trim());
+    });
+  } catch(e) { resultado(false, '<h3>Câmera não abriu</h3><p>Permita o uso da câmera ou use o carimbo manual.</p>'); }
+};
+$('btn-manual').onclick = async () => {
+  const {data, error} = await db.rpc('carimbar_manual',
+    {p_token: sessao.token, p_nome: $('manual-nome').value, p_whats: $('manual-whats').value});
+  if (error) { resultado(false, '<h3>Erro</h3><p>' + error.message + '</p>'); return; }
+  if (!data.ok) {
+    resultado(false, data.erro === 'dados_incorretos'
+      ? '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp do cliente e tente novamente.</p>'
+      : `<h3>✕ NÃO PODE CORTAR</h3><p>${data.erro}</p>`);
+    return;
+  }
+  resultado(true, `<h3>✓ Carimbado! ✂️</h3><p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.</p>`);
+};
+$('btn-bonus').onclick = async () => {
+  const {data, error} = await db.rpc('bonus_indicacao_manual',
+    {p_token: sessao.token, p_nome: $('manual-nome').value, p_whats: $('manual-whats').value});
+  if (error || !data.ok) {
+    resultado(false, '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp de quem indicou.</p>'); return;
+  }
+  resultado(true, `<h3>👥 Bônus de indicação carimbado!</h3><p>Para <b>${data.cliente}</b>.</p>`);
+};
+carregar();
+</script>
+</body>
+</html>

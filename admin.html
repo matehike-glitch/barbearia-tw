@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barbearia TW — Painel do chefe</title>
+<meta name="theme-color" content="#0d0c09">
+<link rel="icon" href="logo.jpg">
+<style>
+:root{--bg:#0d0c09;--card:#171410;--gold:#e3bc4a;--gold2:#cfa437;--txt:#f5edd8;--mut:#bcb091;--green:#22c55e;--red:#ff6b5e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:18px 16px 70px}
+.card{background:var(--card);border:1px solid #2a2416;border-radius:20px;padding:22px;margin:16px 0}
+h1{font-size:28px}h2{margin:4px 0 12px}.gold{color:var(--gold)}.mut{color:var(--mut)}
+.btn{display:block;width:100%;padding:15px;border:0;border-radius:999px;font-size:16px;font-weight:700;cursor:pointer;text-align:center;margin:10px 0}
+.btn-gold{background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503}
+.btn-ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2)}
+.btn-sm{width:auto;display:inline-block;padding:8px 16px;font-size:14px}
+label{display:block;margin:14px 0 6px;color:var(--mut)}
+input,textarea{width:100%;padding:14px;border-radius:14px;border:1px solid #3a3220;background:#0f0d09;color:var(--txt);font-size:16px}
+.linha{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid #2a2416;padding:12px 0}
+.chefe-btn{width:100%;padding:26px;border-radius:18px;border:2px solid var(--gold);background:#241d0c;color:var(--txt);font-size:24px;font-weight:800;cursor:pointer}
+a{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👑 Painel do <span class="gold">chefe</span></h1>
+
+  <section class="card" id="tela-login">
+    <h2>Painel protegido</h2>
+    <div id="chefe-area"><p class="mut">Carregando…</p></div>
+    <div id="pin-area" style="display:none">
+      <label for="pin">PIN do chefe</label>
+      <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+      <button class="btn btn-gold" id="btn-entrar">Entrar no painel</button>
+      <p class="mut" id="login-msg"></p>
+    </div>
+  </section>
+
+  <section id="tela-painel" style="display:none">
+    <div class="card">
+      <p>Logado como <b class="gold" id="logado-nome"></b></p>
+      <button class="btn btn-ghost" id="btn-bloquear">Bloquear</button>
+      <p class="mut">Tudo que você mudar aqui vale para todos os celulares na hora.</p>
+    </div>
+
+    <div class="card">
+      <h2>Preços dos planos</h2>
+      <div id="planos-edit"></div>
+      <button class="btn btn-gold" id="salvar-planos">Salvar preços</button>
+    </div>
+
+    <div class="card">
+      <h2>Promoção e informações</h2>
+      <label><input type="checkbox" id="promo-ativa" style="width:auto"> Promoção ativa</label>
+      <label for="promo-titulo">Título</label><input id="promo-titulo">
+      <label for="promo-texto">Texto</label><textarea id="promo-texto"></textarea>
+      <label for="promo-validade">Validade</label><input id="promo-validade">
+      <label for="horario">Horário</label><input id="horario">
+      <label for="endereco">Endereço</label><input id="endereco">
+      <label for="premio">Prêmio do cartão (10 carimbos)</label><input id="premio">
+      <label for="infinitepay">Link de pagamento InfinitePay (opcional)</label><input id="infinitepay" placeholder="https://...">
+      <button class="btn btn-gold" id="salvar-config">Salvar</button>
+    </div>
+
+    <div class="card">
+      <h2>Barbeiros funcionários</h2>
+      <div id="lista-barbeiros"></div>
+      <label for="novo-nome">Nome do novo barbeiro</label><input id="novo-nome">
+      <label for="novo-pin">PIN dele (4 dígitos, só dele)</label>
+      <input id="novo-pin" inputmode="numeric" maxlength="4" placeholder="••••">
+      <button class="btn btn-gold" id="adicionar-barbeiro">Adicionar novo barbeiro</button>
+      <p class="mut" id="barbeiro-msg"></p>
+    </div>
+
+    <div class="card">
+      <h2>Assinaturas</h2>
+      <div id="lista-assinaturas"><p class="mut">Carregando…</p></div>
+    </div>
+
+    <div class="card">
+      <h2>Clientes</h2>
+      <div id="lista-clientes"><p class="mut">Carregando…</p></div>
+    </div>
+    <p class="mut"><a href="index.html">← App do cliente</a> · <a href="barbeiro.html">Modo Barbeiro</a></p>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cfgOk = window.TW_CONFIG && !TW_CONFIG.SUPABASE_URL.includes('COLE_AQUI');
+const db = cfgOk ? supabase.createClient(TW_CONFIG.SUPABASE_URL, TW_CONFIG.SUPABASE_ANON_KEY) : null;
+let chefe = null, sessao = JSON.parse(localStorage.getItem('tw_sessao') || 'null');
+
+function sessaoChefeValida() {
+  return sessao && sessao.chefe && sessao.token && new Date(sessao.expira_em) > new Date();
+}
+async function carregar() {
+  if (!db) { $('chefe-area').innerHTML = '<p>⚠️ Ligue o banco no arquivo config.js primeiro.</p>'; return; }
+  if (sessaoChefeValida()) { mostrarPainel(); return; }
+  const {data} = await db.rpc('listar_barbeiros');
+  chefe = (data || []).find(b => b.chefe);
+  if (!chefe) { $('chefe-area').innerHTML = '<p>Chefe não encontrado. Rode o SQL do banco.</p>'; return; }
+  $('chefe-area').innerHTML =
+    `<button class="chefe-btn" id="btn-chefe">👑 ${chefe.nome}<br><small class="gold">Barbeiro chefe</small></button>`;
+  $('btn-chefe').onclick = () => { $('pin-area').style.display = 'block'; $('pin').focus(); };
+}
+$('btn-entrar').onclick = async () => {
+  const {data, error} = await db.rpc('login_barbeiro', {p_barbeiro: chefe.id, p_pin: $('pin').value});
+  if (error || !data.ok) { $('login-msg').textContent = 'PIN incorreto.'; return; }
+  sessao = data; localStorage.setItem('tw_sessao', JSON.stringify(sessao));
+  mostrarPainel();
+};
+$('btn-bloquear').onclick = () => { localStorage.removeItem('tw_sessao'); location.reload(); };
+
+async function mostrarPainel() {
+  $('tela-login').style.display = 'none';
+  $('tela-painel').style.display = 'block';
+  $('logado-nome').textContent = sessao.nome;
+  const [{data:c}, {data:p}, {data:b}] = await Promise.all([
+    db.from('config').select('*').eq('id',1).single(),
+    db.from('planos').select('*').eq('ativo',true).order('ordem'),
+    db.rpc('listar_barbeiros')
+  ]);
+  $('planos-edit').innerHTML = (p || []).map(pl => `
+    <label>${pl.nome} — preço/mês (R$)</label>
+    <input data-plano="${pl.id}" data-nome="${pl.nome}" type="number" step="0.01" min="0" value="${pl.preco}">`).join('');
+  if (c) {
+    $('promo-ativa').checked = c.promo_ativa;
+    $('promo-titulo').value = c.promo_titulo; $('promo-texto').value = c.promo_texto;
+    $('promo-validade').value = c.promo_validade; $('horario').value = c.horario;
+    $('endereco').value = c.endereco; $('premio').value = c.premio;
+    $('infinitepay').value = c.infinitepay_link || '';
+  }
+  const funcs = (b || []).filter(x => !x.chefe);
+  $('lista-barbeiros').innerHTML = funcs.length ? funcs.map(x => `
+    <div class="linha"><span>✂️ ${x.nome}</span>
+    <button class="btn btn-ghost btn-sm" onclick="desativar('${x.id}')">Desativar</button></div>`).join('')
+    : '<p class="mut">Nenhum funcionário cadastrado ainda.</p>';
+  await listar();
+}
+async function listar() {
+  const {data, error} = await db.rpc('chefe_listar', {p_token: sessao.token});
+  if (error || !data.ok) return;
+  $('lista-assinaturas').innerHTML = data.assinaturas.length ? data.assinaturas.map(a => `
+    <div class="linha"><span><b>${a.cliente}</b> — ${a.plano}<br>
+    <small class="mut">Barbeiro: ${a.barbeiro} · ${a.pagamento_status === 'pago' ? 'pago ✅' : 'pagamento pendente ⏳'} · ${a.cortes_usados} cortes usados</small></span>
+    ${a.pagamento_status !== 'pago'
+      ? `<button class="btn btn-gold btn-sm" onclick="confirmarPago('${a.id}')">Confirmar pagamento</button>` : ''}
+    </div>`).join('') : '<p class="mut">Nenhuma assinatura ainda.</p>';
+  const agora = Date.now();
+  $('lista-clientes').innerHTML = data.clientes.length ? data.clientes.map(c => {
+    const sumido = c.ultimo_carimbo && (agora - new Date(c.ultimo_carimbo)) > 28*864e5;
+    return `<div class="linha"><span><b>${c.nome}</b><br>
+      <small class="mut">${c.whatsapp} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small></span></div>`;
+  }).join('') : '<p class="mut">Nenhum cliente ainda.</p>';
+}
+window.confirmarPago = async id => {
+  const {data} = await db.rpc('chefe_confirmar_pagamento', {p_token: sessao.token, p_assinatura: id});
+  alert(data && data.ok ? 'Pagamento confirmado! Plano ativo e indicação 👥 creditada se houver.' : 'Não deu certo.');
+  listar();
+};
+window.desativar = async id => {
+  if (!confirm('Desativar este barbeiro?')) return;
+  await db.rpc('chefe_desativar_barbeiro', {p_token: sessao.token, p_barbeiro: id});
+  mostrarPainel();
+};
+$('salvar-planos').onclick = async () => {
+  for (const input of document.querySelectorAll('[data-plano]')) {
+    await db.rpc('chefe_salvar_plano', {p_token: sessao.token, p_plano: input.dataset.plano,
+      p_preco: Number(input.value), p_nome: input.dataset.nome});
+  }
+  alert('Preços salvos! Já valem para todos os celulares.');
+};
+$('salvar-config').onclick = async () => {
+  const {data} = await db.rpc('chefe_salvar_config', {p_token: sessao.token, p: {
+    promo_ativa: $('promo-ativa').checked, promo_titulo: $('promo-titulo').value,
+    promo_texto: $('promo-texto').value, promo_validade: $('promo-validade').value,
+    horario: $('horario').value, endereco: $('endereco').value,
+    premio: $('premio').value, infinitepay_link: $('infinitepay').value
+  }});
+  alert(data && data.ok ? 'Salvo! Já vale para todos.' : 'Não deu certo.');
+};
+$('adicionar-barbeiro').onclick = async () => {
+  const {data} = await db.rpc('chefe_cadastrar_barbeiro',
+    {p_token: sessao.token, p_nome: $('novo-nome').value, p_pin: $('novo-pin').value});
+  $('barbeiro-msg').textContent = data && data.ok
+    ? 'Barbeiro cadastrado! Ele já aparece para todos os celulares.'
+    : 'Erro: ' + (data ? data.erro : 'tente de novo');
+  if (data && data.ok) mostrarPainel();
+};
+carregar();
+</script>
+</body>
+</html>

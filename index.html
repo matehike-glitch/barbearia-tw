@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barbearia TW — Thiago Willian</title>
+<meta name="theme-color" content="#0d0c09">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo.jpg">
+<style>
+:root{--bg:#0d0c09;--card:#171410;--gold:#e3bc4a;--gold2:#cfa437;--txt:#f5edd8;--mut:#bcb091;--green:#22c55e;--red:#ff6b5e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px 90px}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #2a2416;position:sticky;top:0;background:rgba(13,12,9,.95);z-index:5}
+header img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+header b{letter-spacing:2px}header b span{color:var(--gold)}header small{display:block;color:var(--mut);letter-spacing:2px}
+.btn{display:block;width:100%;padding:16px;border:0;border-radius:999px;font-size:17px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none}
+.btn-gold{background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503}
+.btn-wa{background:var(--green);color:#04150a}
+.btn-ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2)}
+header .btn{width:auto;margin-left:auto;padding:10px 18px;font-size:15px}
+.card{background:var(--card);border:1px solid #2a2416;border-radius:20px;padding:22px;margin:18px 0}
+h1{font-size:34px;margin:8px 0}h2{letter-spacing:1px;margin:4px 0 12px}.gold{color:var(--gold)}
+.mut{color:var(--mut)}label{display:block;margin:14px 0 6px;color:var(--mut)}
+input,select,textarea{width:100%;padding:15px;border-radius:14px;border:1px solid #3a3220;background:#0f0d09;color:var(--txt);font-size:17px}
+.plano{border:1px solid #3a3220;border-radius:18px;padding:20px;margin:14px 0;background:#100e0a}
+.preco{font-size:34px;font-weight:800;color:var(--gold)}
+.selo{display:inline-block;background:var(--gold);color:#1c1503;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}
+.stamp{aspect-ratio:1;border:2px dashed #5a4d26;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;color:#8a7a45}
+.stamp.on{border-style:solid;border-color:var(--gold);background:#241d0c;color:var(--gold)}
+.box{border-radius:18px;padding:20px;margin:16px 0}
+.box.green{border:2px solid var(--green);background:#06240f}
+.box.red{border:2px solid var(--red);background:#2a0d0a}
+.pill{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:800}
+.pill.g{background:var(--green);color:#04150a}.pill.r{background:var(--red);color:#2a0d0a}
+#qrcode{background:#fff;padding:12px;border-radius:14px;width:fit-content;margin:14px auto}
+.aviso{background:#2a0d0a;border:1px solid var(--red);border-radius:14px;padding:14px;display:none}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:flex-end;z-index:20}
+.modal .folha{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:22px 22px 0 0;padding:22px;max-height:88vh;overflow:auto}
+.barbeiro-btn{width:100%;text-align:left;padding:16px;margin:8px 0;border-radius:14px;border:1px solid #3a3220;background:#100e0a;color:var(--txt);font-size:17px;cursor:pointer}
+.barbeiro-btn.sel{border-color:var(--gold);background:#241d0c}
+footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.jpg" alt="Barbearia TW">
+  <div><b>BARBEARIA <span>TW</span></b><small>THIAGO WILLIAN</small></div>
+  <a class="btn btn-wa" id="wa-topo" target="_blank" rel="noopener">WhatsApp</a>
+</header>
+<div class="wrap">
+  <div class="card">
+    <h1>Visual sempre em dia, <span class="gold">sem pagar a cada visita.</span></h1>
+    <p class="mut">Planos mensais de corte, cartão fidelidade e promoção do dia.</p>
+    <a class="btn btn-gold" href="#planos">Ver planos de corte</a>
+  </div>
+
+  <div class="card" id="promo" style="display:none">
+    <h2 class="gold" id="promo-titulo"></h2>
+    <p id="promo-texto" style="font-size:19px"></p>
+    <p class="mut" id="promo-validade"></p>
+  </div>
+
+  <section class="card" id="cadastro">
+    <h2>Meu cartão fidelidade</h2>
+    <div class="aviso" id="aviso-config">⚠️ O app ainda não foi ligado ao banco. Cole a URL e a chave do Supabase no arquivo <b>config.js</b>.</div>
+    <label for="nome">Seu nome</label>
+    <input id="nome" autocomplete="name" placeholder="Nome completo">
+    <label for="whats">Seu WhatsApp (com DDD)</label>
+    <input id="whats" inputmode="tel" autocomplete="tel" placeholder="(69) 9 9999-9999">
+    <p><button class="btn btn-gold" id="btn-cartao">Criar / abrir meu cartão</button></p>
+    <div id="cartao" style="display:none">
+      <h2 id="cartao-nome"></h2>
+      <div class="stamps" id="stamps"></div>
+      <p id="cartao-resumo"></p>
+      <div id="assinatura-box"></div>
+      <div id="qrcode"></div>
+      <p class="mut" style="text-align:center">Mostre este QR Code ao barbeiro a cada visita: ele lê e o carimbo cai sozinho aqui.</p>
+      <p><a class="btn btn-wa" id="pedir-carimbo" target="_blank" rel="noopener">Pedir meu carimbo no WhatsApp</a></p>
+      <p><button class="btn btn-gold" id="trocar-cadastro">⇄ Trocar cadastro</button></p>
+    </div>
+  </section>
+
+  <section class="card" id="planos">
+    <h2>Planos mensais</h2>
+    <div id="lista-planos"><p class="mut">Carregando planos…</p></div>
+  </section>
+
+  <section class="card" id="indique">
+    <h2>Indique um amigo, <span class="gold">ganhe carimbo 👥</span></h2>
+    <p>Envie seu link de indicação: <b>amigo que assinar e pagar vale 1 carimbo 👥 automático</b> no seu cartão (corte é ✂️, indicação é 👥). Fez só serviço avulso? Peça o bônus manual ao barbeiro.</p>
+    <p><a class="btn btn-wa" id="indicar-wa" target="_blank" rel="noopener">Indicar pelo WhatsApp</a></p>
+    <p><button class="btn btn-ghost" id="copiar-indicacao">Copiar link de indicação</button></p>
+    <p class="mut" id="indique-dica">Crie seu cartão acima para gerar seu link.</p>
+  </section>
+
+  <section class="card">
+    <h2>Horário e local</h2>
+    <p id="info-horario"></p><p id="info-endereco"></p>
+    <p>Instagram: <a class="gold" id="info-insta" target="_blank" rel="noopener"></a></p>
+  </section>
+  <footer>Barbearia TW · <a href="barbeiro.html">Sou barbeiro</a> · <a href="admin.html">Painel</a></footer>
+</div>
+
+<div class="modal" id="modal-assinar">
+  <div class="folha">
+    <h2 id="modal-titulo">Assinar</h2>
+    <p class="mut">Com qual barbeiro você fez a assinatura? Você só corta com ele.</p>
+    <div id="lista-barbeiros"></div>
+    <p id="modal-msg"></p>
+    <p><button class="btn btn-gold" id="confirmar-assinatura">Confirmar assinatura</button></p>
+    <p><button class="btn btn-ghost" id="fechar-modal">Cancelar</button></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cfgOk = window.TW_CONFIG && !TW_CONFIG.SUPABASE_URL.includes('COLE_AQUI');
+const db = cfgOk ? supabase.createClient(TW_CONFIG.SUPABASE_URL, TW_CONFIG.SUPABASE_ANON_KEY) : null;
+let config = null, planos = [], barbeiros = [], cliente = null, planoEscolhido = null, barbeiroEscolhido = null;
+const indicacaoDe = new URLSearchParams(location.search).get('indicacao');
+const brl = v => Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const waLink = txt => 'https://wa.me/' + (config ? config.whatsapp : '5569993451539') + '?text=' + encodeURIComponent(txt);
+
+async function carregar() {
+  if (!db) { $('aviso-config').style.display = 'block'; return; }
+  const [{data:c}, {data:p}, {data:b}] = await Promise.all([
+    db.from('config').select('*').eq('id',1).single(),
+    db.from('planos').select('*').eq('ativo',true).order('ordem'),
+    db.rpc('listar_barbeiros')
+  ]);
+  config = c; planos = p || []; barbeiros = b || [];
+  $('wa-topo').href = waLink('Olá, Barbearia TW! Quero agendar um horário.');
+  if (config && config.promo_ativa) {
+    $('promo').style.display = 'block';
+    $('promo-titulo').textContent = config.promo_titulo;
+    $('promo-texto').textContent = config.promo_texto;
+    $('promo-validade').textContent = config.promo_validade;
+  }
+  $('info-horario').textContent = config ? config.horario : '';
+  $('info-endereco').textContent = config ? config.endereco : '';
+  if (config) { $('info-insta').textContent = '@' + config.instagram;
+    $('info-insta').href = 'https://instagram.com/' + config.instagram; }
+  $('lista-planos').innerHTML = planos.map(pl => `
+    <div class="plano">
+      ${pl.selo ? `<span class="selo">${pl.selo}</span>` : ''}
+      <h3>${pl.nome}</h3><div class="preco">${brl(pl.preco)}<small class="mut">/mês</small></div>
+      <p class="mut">${pl.descricao}</p>
+      <ul>${(pl.beneficios||[]).map(x=>`<li>${x}</li>`).join('')}</ul>
+      <button class="btn btn-gold" onclick="abrirAssinatura('${pl.id}')">Assinar</button>
+    </div>`).join('');
+  const salvo = JSON.parse(localStorage.getItem('tw_cliente') || 'null');
+  if (salvo) { $('nome').value = salvo.nome; $('whats').value = salvo.whatsapp; abrirCartao(salvo); }
+}
+
+async function abrirCartao(salvo) {
+  const nome = salvo ? salvo.nome : $('nome').value.trim();
+  const whats = salvo ? salvo.whatsapp : $('whats').value.trim();
+  if (!nome || !whats) { alert('Preencha nome e WhatsApp.'); return; }
+  const {data, error} = await db.rpc('cadastrar_cliente',
+    {p_nome:nome, p_whats:whats, p_indicacao:indicacaoDe});
+  if (error || !data.ok) {
+    mostrarDadosIncorretos(); return;
+  }
+  cliente = {id:data.cliente_id, nome, whatsapp:whats, codigo:data.codigo_indicacao};
+  localStorage.setItem('tw_cliente', JSON.stringify(cliente));
+  await atualizarCartao();
+}
+
+function mostrarDadosIncorretos() {
+  $('cartao').style.display = 'block';
+  $('cartao-nome').textContent = '';
+  $('stamps').innerHTML = ''; $('cartao-resumo').textContent = '';
+  $('assinatura-box').innerHTML = `<div class="box red">
+    <h3>⚠️ Dados incorretos</h3>
+    <p>Confira os dados e tente novamente, ou assine um plano agora mesmo.</p>
+    <a class="btn btn-gold" href="#planos">Assine agora</a></div>`;
+  $('qrcode').innerHTML = '';
+}
+
+async function atualizarCartao() {
+  const {data, error} = await db.rpc('meu_cartao',
+    {p_cliente:cliente.id, p_nome:cliente.nome, p_whats:cliente.whatsapp});
+  if (error || !data.ok) { mostrarDadosIncorretos(); return; }
+  $('cartao').style.display = 'block';
+  $('cartao-nome').textContent = data.nome.toUpperCase();
+  const tipos = data.carimbo_tipos || [];
+  $('stamps').innerHTML = Array.from({length:10}, (_,i) => {
+    const t = tipos[i];
+    return `<div class="stamp ${t?'on':''}">${t === 'indicacao' ? '👥' : t ? '✂️' : i+1}</div>`;
+  }).join('');
+  const meta = config ? config.meta_carimbos : 10;
+  $('cartao-resumo').textContent =
+    `${data.carimbos} de ${meta} carimbos — faltam ${Math.max(0, meta - data.carimbos)} para ${config ? config.premio : '1 corte grátis'}.`;
+  const a = data.assinatura;
+  if (!a) {
+    $('assinatura-box').innerHTML = `<div class="box red">
+      <h3>Você não possui assinatura</h3><p>Assine um plano agora mesmo.</p>
+      <a class="btn btn-gold" href="#planos">Assine agora</a></div>`;
+  } else if (a.pode_cortar) {
+    $('assinatura-box').innerHTML = `<div class="box green">
+      <span class="pill g">✓ PODE CORTAR</span>
+      <h3>★ Assinante ${a.plano} — ativo</h3>
+      <p>Barbeiro: <b>${a.barbeiro}</b><br>
+      ${a.cortes_mes ? `${a.cortes_usados} de ${a.cortes_mes} cortes usados neste mês` : 'Cortes ilimitados neste mês'}</p></div>`;
+  } else {
+    $('assinatura-box').innerHTML = `<div class="box red">
+      <span class="pill r">✕ NÃO PODE CORTAR</span>
+      <h3>Assinante ${a.plano}</h3>
+      <p>Barbeiro: <b>${a.barbeiro}</b><br>${a.motivo}</p>
+      <a class="btn btn-gold" href="#planos">Assine agora</a></div>`;
+  }
+  $('qrcode').innerHTML = '';
+  new QRCode($('qrcode'), {text: cliente.id, width:180, height:180});
+  $('pedir-carimbo').href = waLink(`Olá! Sou ${cliente.nome}, do cartão fidelidade da Barbearia TW. Vim cortar e quero meu carimbo!`);
+  const link = location.origin + location.pathname + '?indicacao=' + cliente.codigo;
+  $('indicar-wa').href = 'https://wa.me/?text=' + encodeURIComponent(
+    `Fala! Indico a Barbearia TW pra você: planos mensais de corte e cartão fidelidade. Assina pelo meu link: ${link}`);
+  $('copiar-indicacao').onclick = () => { navigator.clipboard.writeText(link); alert('Link de indicação copiado!'); };
+  $('indique-dica').textContent = 'Seu código de indicação: ' + cliente.codigo;
+}
+
+window.abrirAssinatura = planoId => {
+  if (!cliente) {
+    document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
+    alert('Primeiro crie seu cartão com nome e WhatsApp, depois assine.');
+    return;
+  }
+  planoEscolhido = planos.find(p => p.id === planoId);
+  barbeiroEscolhido = null;
+  $('modal-titulo').textContent = 'Assinar ' + planoEscolhido.nome + ' — ' + brl(planoEscolhido.preco) + '/mês';
+  $('modal-msg').textContent = '';
+  $('lista-barbeiros').innerHTML = barbeiros.map(b =>
+    `<button class="barbeiro-btn" data-id="${b.id}">${b.chefe ? '👑 ' : '✂️ '}${b.nome}${b.chefe ? ' (chefe)' : ''}</button>`).join('');
+  document.querySelectorAll('.barbeiro-btn').forEach(btn => btn.onclick = () => {
+    document.querySelectorAll('.barbeiro-btn').forEach(x => x.classList.remove('sel'));
+    btn.classList.add('sel'); barbeiroEscolhido = btn.dataset.id;
+  });
+  $('modal-assinar').style.display = 'flex';
+};
+$('fechar-modal').onclick = () => $('modal-assinar').style.display = 'none';
+$('confirmar-assinatura').onclick = async () => {
+  if (!barbeiroEscolhido) { $('modal-msg').textContent = 'Escolha o barbeiro.'; return; }
+  const {data, error} = await db.rpc('assinar', {p_cliente:cliente.id, p_nome:cliente.nome,
+    p_whats:cliente.whatsapp, p_plano:planoEscolhido.id, p_barbeiro:barbeiroEscolhido});
+  if (error || !data.ok) { $('modal-msg').textContent = 'Dados incorretos — confira nome e WhatsApp.'; return; }
+  $('modal-msg').innerHTML = data.infinitepay_link
+    ? `Assinatura criada! <a class="gold" href="${data.infinitepay_link}" target="_blank">Pagar na InfinitePay</a> — assim que o pagamento confirmar, seu plano fica verde.`
+    : 'Assinatura criada! Combine o pagamento com a barbearia pelo WhatsApp — assim que confirmar, seu plano fica verde.';
+  await atualizarCartao();
+};
+$('btn-cartao').onclick = () => abrirCartao(null);
+$('trocar-cadastro').onclick = () => {
+  document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
+  setTimeout(() => { $('nome').focus(); $('nome').select(); }, 500);
+};
+carregar();
+setInterval(() => { if (cliente && db) atualizarCartao(); }, 30000);
+</script>
+</body>
+</html>
