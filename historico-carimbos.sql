@@ -1,7 +1,8 @@
 -- Barbearia TW — histórico de carimbos: quem carimbou cada carimbo
 -- Cole no SQL Editor do Supabase e RUN (ou execute via pg_net do raw).
--- chefe_listar passa a trazer os últimos 10 carimbos de cada cliente e
--- buscar_clientes os últimos 3, sempre com tipo, barbeiro e data/hora.
+-- chefe_listar traz os carimbos de cada cliente somados por barbeiro
+-- (historico: [{barbeiro, tipo, quantidade}], todos os carimbos) e
+-- buscar_clientes os últimos 3, com tipo, barbeiro e data/hora.
 
 create or replace function chefe_listar(p_token uuid) returns json
 language plpgsql security definer set search_path = public as $$
@@ -25,11 +26,12 @@ begin
         'carimbos', (select count(*) filter (where tipo in ('corte','indicacao'))
                           - 10 * count(*) filter (where tipo = 'resgate')
                      from carimbos where cliente_id = c.id),
-        'historico', coalesce((select json_agg(h order by h->>'criado_em' desc) from (
-            select json_build_object('tipo', cb.tipo,
-              'barbeiro', coalesce(bb.nome, '—'), 'criado_em', cb.criado_em) as h
+        'historico', coalesce((select json_agg(h order by h->>'barbeiro', h->>'tipo') from (
+            select json_build_object('barbeiro', coalesce(bb.nome, '—'),
+              'tipo', cb.tipo, 'quantidade', count(*)) as h
             from carimbos cb left join barbeiros bb on bb.id = cb.barbeiro_id
-            where cb.cliente_id = c.id order by cb.criado_em desc limit 10) hs), '[]'::json),
+            where cb.cliente_id = c.id
+            group by coalesce(bb.nome, '—'), cb.tipo) hs), '[]'::json),
         'ultimo_carimbo', (select max(criado_em) from carimbos where cliente_id = c.id)
         ) order by c.nome), '[]'::json)
       from clientes c));
