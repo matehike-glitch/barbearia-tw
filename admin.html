@@ -92,6 +92,8 @@ a{color:var(--gold)}
       <label for="novo-nome">Nome do novo barbeiro</label><input id="novo-nome">
       <label for="novo-pin">PIN dele (4 dígitos, só dele)</label>
       <input id="novo-pin" inputmode="numeric" maxlength="4" placeholder="••••">
+      <label for="novo-whats">WhatsApp dele (opcional — comprovante do assinante cai nele)</label>
+      <input id="novo-whats" inputmode="tel" placeholder="(69) 9 9999-9999">
       <button class="btn btn-gold" id="adicionar-barbeiro">Adicionar novo barbeiro</button>
       <p class="mut" id="barbeiro-msg"></p>
     </div>
@@ -189,11 +191,16 @@ async function mostrarPainel() {
     $('promo-validade').value = c.promo_validade; $('horario').value = c.horario;
     $('endereco').value = c.endereco; $('premio').value = c.premio;
   }
-  const funcs = (b || []).filter(x => !x.chefe);
-  $('lista-barbeiros').innerHTML = funcs.length ? funcs.map(x => `
-    <div class="linha"><span>✂️ ${x.nome}</span>
-    <button class="btn btn-ghost btn-sm" onclick="desativar(this,'${x.id}')">Desativar</button></div>`).join('')
-    : '<p class="mut">Nenhum funcionário cadastrado ainda.</p>';
+  const todosBarbeiros = b || [];
+  $('lista-barbeiros').innerHTML = todosBarbeiros.length ? todosBarbeiros.map(x => `
+    <div class="linha" style="flex-wrap:wrap;gap:8px">
+      <span>${x.chefe ? '👑' : '✂️'} ${esc(x.nome)}${x.chefe ? ' (chefe)' : ''}</span>
+      <input data-whats-barbeiro="${x.id}" inputmode="tel" style="flex:1;min-width:150px"
+        placeholder="WhatsApp (69) 9 9999-9999" value="${esc(x.whatsapp || '')}">
+      <button class="btn btn-ghost btn-sm" onclick="salvarWhatsBarbeiro(this,'${x.id}')">Salvar WhatsApp</button>
+      ${x.chefe ? '' : `<button class="btn btn-ghost btn-sm" onclick="desativar(this,'${x.id}')">Desativar</button>`}
+    </div>`).join('')
+    : '<p class="mut">Nenhum barbeiro cadastrado ainda.</p>';
   await listar();
 }
 const brl = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
@@ -502,6 +509,18 @@ window.confirmarPago = async id => {
   if (data && data.ok) abaAssinantes = 'ativo';
   listar();
 };
+window.salvarWhatsBarbeiro = async (btn, id) => {
+  const input = document.querySelector(`[data-whats-barbeiro="${id}"]`);
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  const {data} = await db.rpc('chefe_salvar_whatsapp_barbeiro',
+    {p_token: sessao.token, p_barbeiro: id, p_whatsapp: input.value});
+  btn.disabled = false;
+  btn.textContent = data && data.ok ? '✅ Salvo' : 'Salvar WhatsApp';
+  $('barbeiro-msg').textContent = data && data.ok
+    ? 'WhatsApp salvo! Comprovante dos assinantes dele cai nesse número.'
+    : 'Erro: ' + (data ? data.erro : 'tente de novo');
+  if (data && data.ok) setTimeout(mostrarPainel, 1200);
+};
 window.desativar = (btn, id) => {
   const nome = btn.closest('.linha').querySelector('span').textContent.replace('✂️ ', '');
   btn.outerHTML = `<span><b>Desativar ${nome} mesmo?</b>
@@ -549,7 +568,7 @@ $('salvar-config').onclick = async () => {
 };
 $('adicionar-barbeiro').onclick = async () => {
   const {data} = await db.rpc('chefe_cadastrar_barbeiro',
-    {p_token: sessao.token, p_nome: $('novo-nome').value, p_pin: $('novo-pin').value});
+    {p_token: sessao.token, p_nome: $('novo-nome').value, p_pin: $('novo-pin').value, p_whatsapp: $('novo-whats').value});
   $('barbeiro-msg').textContent = data && data.ok
     ? 'Barbeiro cadastrado! Ele já aparece para todos os celulares.'
     : 'Erro: ' + (data ? data.erro : 'tente de novo');

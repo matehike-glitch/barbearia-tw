@@ -221,13 +221,16 @@ const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim()
 const brl = v => Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 
 const agoraFmt = () => new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
-const comprovanteLink = (nome, plano, valor) => waLink(
-  `Olá! Sou ${nome}. Já paguei o plano ${plano} (${brl(valor)}) da Barbearia TW em ${agoraFmt()}. Segue meu comprovante 👇\n\nThiago, confirma meu pagamento aqui: https://barbearia-tw.vercel.app/admin.html (Assinantes > Pendentes)`);
-const waLink = txt => {
-  let d = String(config && config.whatsapp ? config.whatsapp : '5569993451539').replace(/\D/g, '');
+const waLink = (txt, numero) => {
+  let d = String(numero || (config && config.whatsapp) || '5569993451539').replace(/\D/g, '');
   if (d.length <= 11) d = '55' + d;
   return 'https://api.whatsapp.com/send?phone=' + d + '&text=' + encodeURIComponent(txt);
 };
+// Comprovante cai no WhatsApp do barbeiro escolhido (sem número dele
+// cadastrado, vai para o número da barbearia).
+const comprovanteLink = (nome, plano, valor, barbeiro, barbeiroWhats) => waLink(
+  `Olá${barbeiro ? ', ' + barbeiro : ''}! Sou ${nome}. Assinei o plano ${plano} (${brl(valor)}/mês) da Barbearia TW${barbeiro ? ' com você' : ''} e já paguei em ${agoraFmt()}. Segue meu comprovante 👇\n\nConfirmação do pagamento aqui: https://barbearia-tw.vercel.app/admin.html (Assinantes > Pendentes)`,
+  barbeiroWhats);
 
 async function carregar() {
   if (!db) { $('aviso-config').style.display = 'block'; return; }
@@ -527,7 +530,7 @@ async function atualizarCartao() {
       + (data.pendente ? `<div class="box">
         <h3>Novo plano ${data.pendente.plano} — pagamento pendente</h3>
         <p>Valor: <b>${brl(data.pendente.preco)}</b>. Já pagou? Envie o comprovante para o barbeiro conferir e ativar o novo plano (o atual continua valendo até lá).</p>
-        <button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(data.nome, data.pendente.plano, data.pendente.preco)}')">Já paguei — enviar comprovante no WhatsApp</button></div>` : '');
+        <button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(data.nome, data.pendente.plano, data.pendente.preco, data.pendente.barbeiro, data.pendente.barbeiro_whatsapp)}')">Já paguei — enviar comprovante no WhatsApp</button></div>` : '');
   } else if (a.pagamento_status !== 'pago') {
     const valor = a.preco ?? (planos.find(pl => pl.nome === a.plano) || {}).preco ?? 0;
     $('assinatura-box').innerHTML = `<div class="box red">
@@ -535,7 +538,7 @@ async function atualizarCartao() {
       <h3>Assinante ${a.plano} — pagamento pendente</h3>
       <p>Barbeiro: <b>${a.barbeiro}</b><br>Valor do plano: <b>${brl(valor)}</b></p>
       <p>Já pagou? Envie o comprovante para a barbearia conferir. Seu cartão libera (fica verde) após o barbeiro conferir o comprovante ou o extrato e confirmar o pagamento.</p>
-      <button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(data.nome, a.plano, valor)}')">Já paguei — enviar comprovante no WhatsApp</button></div>`;
+      <button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(data.nome, a.plano, valor, a.barbeiro, a.barbeiro_whatsapp)}')">Já paguei — enviar comprovante no WhatsApp</button></div>`;
   } else {
     $('assinatura-box').innerHTML = `<div class="box red">
       <span class="pill r">✕ NÃO PODE CORTAR</span>
@@ -598,7 +601,7 @@ $('confirmar-assinatura').onclick = async () => {
   $('modal-msg').innerHTML = (linkPagamento
     ? `Assinatura criada! <a class="gold" href="${linkPagamento.replace(/"/g,'&quot;')}" target="_blank" rel="noopener">Pagar na InfinitePay</a> e depois envie o comprovante: seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`
     : `Assinatura criada! <a class="gold" href="${waLink('Olá! Sou ' + cliente.nome + ' e acabei de assinar o plano ' + planoEscolhido.nome + ' (' + brl(planoEscolhido.preco) + '/mês) pelo app. Como faço o pagamento?')}">Combinar o pagamento pelo WhatsApp</a> — seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`)
-    + `<p><button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(cliente.nome, planoEscolhido.nome, planoEscolhido.preco)}')">Já paguei — enviar comprovante no WhatsApp</button></p>`;
+    + `<p><button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(cliente.nome, planoEscolhido.nome, planoEscolhido.preco, data.barbeiro, data.barbeiro_whatsapp)}')">Já paguei — enviar comprovante no WhatsApp</button></p>`;
   await atualizarCartao();
 };
 $('btn-cartao').onclick = () => { formManual = false; abrirCartao(null); };
