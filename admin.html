@@ -34,6 +34,15 @@ input,textarea{width:100%;padding:14px;border-radius:14px;border:1px solid #3a32
 .abas-assinantes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
 .aba-assinante{padding:12px 6px;border-radius:999px;border:1px solid var(--gold2);background:transparent;color:var(--gold);font-size:15px;font-weight:800;cursor:pointer}
 .aba-assinante.ativa{background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503}
+.btn-danger{background:transparent;color:var(--red);border:1px solid var(--red)}
+.cliente-item{border-bottom:1px solid #2a2416}
+.cliente-cabeca{display:flex;gap:12px;align-items:center;width:100%;padding:12px 0;background:none;border:0;color:var(--txt);font:inherit;text-align:left;cursor:pointer}
+.cliente-cabeca .foto-mini{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none}
+.cliente-cabeca .sem-foto{width:44px;height:44px;border-radius:50%;border:2px solid #3a3220;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.cliente-cabeca .dados{flex:1;min-width:0}
+.cliente-cabeca .seta{color:var(--gold);font-size:20px;flex:none}
+.cliente-detalhe{padding:0 0 16px}
+.carimbos-visuais{font-size:22px;letter-spacing:4px;margin:8px 0}
 .chefe-btn{width:100%;padding:26px;border-radius:18px;border:2px solid var(--gold);background:#241d0c;color:var(--txt);font-size:24px;font-weight:800;cursor:pointer}
 a{color:var(--gold)}
 </style>
@@ -189,6 +198,9 @@ const brl = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency', curre
 const dataFmt = d => d ? new Date(d).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : '';
 const fotoHtml = (foto, nome) => (typeof foto === 'string' && foto.startsWith('data:image/'))
   ? `<img class="foto-cliente" src="${foto}" alt="Foto de ${escHtml(nome)}">` : '';
+const fotoMiniHtml = (foto, nome) => (typeof foto === 'string' && foto.startsWith('data:image/'))
+  ? `<img class="foto-mini" src="${foto}" alt="Foto de ${escHtml(nome)}">`
+  : '<span class="sem-foto">👤</span>';
 const waCliente = (whats, txt) => {
   let d = String(whats ?? '').replace(/\D/g, '');
   if (d.length <= 11) d = '55' + d;
@@ -243,6 +255,38 @@ function historicoHtml(hist) {
 }
 let clientesCache = [];
 let clientesExpandido = false;
+const clientesAbertos = new Set(); // cliente_id com cartão aberto (accordion)
+function assinaturaClienteHtml(c) {
+  const a = c.assinatura;
+  if (!a) return '<br><small class="mut">Sem assinatura.</small>';
+  const ativa = a.status === 'ativa' && a.pagamento_status === 'pago'
+    && a.fim && new Date(a.fim) > new Date();
+  const rotulo = ativa ? '<span class="st-ativo">● Assinatura ativa — pode cortar</span>'
+    : (a.status === 'pendente' || a.pagamento_status !== 'pago')
+      ? '<span class="st-pendente">● Pagamento pendente</span>'
+      : '<span class="st-vencido">● Assinatura inativa — vencida/pausada</span>';
+  return `<br><small>${rotulo}<br>
+    Plano: <b>${escHtml(a.plano)}</b> · ${brl(a.preco)}/mês · Barbeiro: ${escHtml(a.barbeiro)}<br>
+    Cortes usados: ${a.cortes_usados}${a.cortes_mes ? ' de ' + a.cortes_mes : ' (ilimitado)'}${a.fim
+      ? ' · válido até ' + new Date(a.fim).toLocaleDateString('pt-BR') : ''}</small>`;
+}
+async function apagarCliente(btn) {
+  const c = clientesCache.find(x => x.cliente_id === btn.dataset.apagarCliente);
+  if (!c) return;
+  if (!confirm('Apagar o cadastro de ' + c.nome + '?\n\n' +
+      'Some tudo: cartão, carimbos, assinatura e indicações. Não tem volta.')) return;
+  btn.disabled = true; btn.textContent = 'Apagando…';
+  const {data, error} = await db.rpc('chefe_apagar_cliente',
+    {p_token: sessao.token, p_cliente: c.cliente_id});
+  if (error || !data || !data.ok) {
+    btn.disabled = false; btn.textContent = '🗑️ Apagar cadastro';
+    alert('Não deu para apagar: ' + ((data && data.erro) || 'tente de novo'));
+    return;
+  }
+  clientesAbertos.delete(c.cliente_id);
+  alert('Cadastro de ' + c.nome + ' apagado.');
+  listar();
+}
 const semAcento = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function renderClientes() {
   // Todos os cadastrados (sem filtro de assinatura), ordem alfabética A–Z.
@@ -264,11 +308,36 @@ function renderClientes() {
   const agora = Date.now();
   $('lista-clientes').innerHTML = visiveis.map(c => {
     const sumido = c.ultimo_carimbo && (agora - new Date(c.ultimo_carimbo)) > 28*864e5;
-    return `<div class="linha"><span>${fotoHtml(c.foto, c.nome)}<b>${escHtml(c.nome)}</b><br>
-      <small class="mut">${escHtml(c.whatsapp)} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small>${historicoHtml(c.historico)}${codigoHtml(c)}</span></div>`;
+    const aberto = clientesAbertos.has(c.cliente_id);
+    const n = Math.max(0, Math.min(10, Number(c.carimbos) || 0));
+    const detalhe = aberto ? `<div class="cliente-detalhe">${fotoHtml(c.foto, c.nome)}
+      <b>Cartão fidelidade</b>
+      <div class="carimbos-visuais">${'✂️'.repeat(n)}${'⚪'.repeat(10 - n)}</div>
+      <small>${c.carimbos}/10 carimbos${c.carimbos >= 10 ? ' · 🎉 próximo corte GRÁTIS!'
+        : ' · faltam ' + (10 - n) + ' para o corte grátis'}${c.carimbos === 9 ? ' 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small>
+      ${assinaturaClienteHtml(c)}${historicoHtml(c.historico)}${codigoHtml(c)}
+      ${c.cliente_id ? `<button class="btn btn-danger btn-sm" data-apagar-cliente="${c.cliente_id}">🗑️ Apagar cadastro</button>` : ''}
+      </div>` : '';
+    return `<div class="cliente-item">
+      <button class="cliente-cabeca" type="button" data-abrir-cliente="${c.cliente_id || ''}"
+        aria-expanded="${aberto ? 'true' : 'false'}">
+        ${fotoMiniHtml(c.foto, c.nome)}
+        <span class="dados"><b>${escHtml(c.nome)}</b><br>
+        <small class="mut">${escHtml(c.whatsapp)} · ${c.carimbos}/10 carimbos</small></span>
+        <span class="seta">${aberto ? '▲' : '▼'}</span>
+      </button>${detalhe}</div>`;
   }).join('') + (!termo && achados.length > 4
     ? `<button class="btn btn-ghost" id="clientes-ver-mais">${clientesExpandido
         ? 'Ver menos ▲' : 'Ver todos (' + achados.length + ') ▼'}</button>` : '');
+  $('lista-clientes').querySelectorAll('[data-abrir-cliente]').forEach(btn =>
+    btn.onclick = () => {
+      const id = btn.dataset.abrirCliente;
+      if (!id) return;
+      clientesAbertos.has(id) ? clientesAbertos.delete(id) : clientesAbertos.add(id);
+      renderClientes();
+    });
+  $('lista-clientes').querySelectorAll('[data-apagar-cliente]').forEach(btn =>
+    btn.onclick = () => apagarCliente(btn));
   $('lista-clientes').querySelectorAll('[data-gerar-codigo]').forEach(btn =>
     btn.onclick = () => gerarCodigo(btn));
   const btnMais = $('clientes-ver-mais');
