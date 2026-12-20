@@ -31,6 +31,9 @@ input,textarea{width:100%;padding:14px;border-radius:14px;border:1px solid #3a32
 .resumo .num{font-size:26px;font-weight:800;color:var(--gold)}
 .resumo .rot{color:var(--mut);font-size:13px}
 .st-ativo{color:var(--green);font-weight:700}.st-pendente{color:#f5c542;font-weight:700}.st-vencido{color:var(--red);font-weight:700}
+.abas-assinantes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
+.aba-assinante{padding:12px 6px;border-radius:999px;border:1px solid var(--gold2);background:transparent;color:var(--gold);font-size:15px;font-weight:800;cursor:pointer}
+.aba-assinante.ativa{background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503}
 .chefe-btn{width:100%;padding:26px;border-radius:18px;border:2px solid var(--gold);background:#241d0c;color:var(--txt);font-size:24px;font-weight:800;cursor:pointer}
 a{color:var(--gold)}
 </style>
@@ -60,6 +63,36 @@ a{color:var(--gold)}
     </div>
 
     <div class="card">
+      <h2>👑 Assinantes</h2>
+      <div class="resumo" id="resumo-assinantes"><p class="mut">Carregando…</p></div>
+      <div class="abas-assinantes" role="tablist" aria-label="Grupos de assinantes">
+        <button class="aba-assinante ativa" type="button" role="tab" aria-selected="true" data-aba-assinantes="ativo">Ativos</button>
+        <button class="aba-assinante" type="button" role="tab" aria-selected="false" data-aba-assinantes="pendente">Pendentes</button>
+        <button class="aba-assinante" type="button" role="tab" aria-selected="false" data-aba-assinantes="vencido">Inativos</button>
+      </div>
+      <label for="busca-assinante">🔍 Buscar assinante pelo nome</label>
+      <input id="busca-assinante" type="search" placeholder="Digite o nome do assinante" autocomplete="off">
+      <div id="lista-assinaturas"><p class="mut">Carregando assinantes…</p></div>
+    </div>
+
+    <div class="card">
+      <h2>Barbeiros funcionários</h2>
+      <div id="lista-barbeiros"></div>
+      <label for="novo-nome">Nome do novo barbeiro</label><input id="novo-nome">
+      <label for="novo-pin">PIN dele (4 dígitos, só dele)</label>
+      <input id="novo-pin" inputmode="numeric" maxlength="4" placeholder="••••">
+      <button class="btn btn-gold" id="adicionar-barbeiro">Adicionar novo barbeiro</button>
+      <p class="mut" id="barbeiro-msg"></p>
+    </div>
+
+    <div class="card">
+      <h2>Clientes</h2>
+      <label for="busca-cliente">🔍 Buscar cliente pelo nome</label>
+      <input id="busca-cliente" type="search" placeholder="Digite o nome do cliente" autocomplete="off">
+      <div id="lista-clientes"><p class="mut">Pesquise um cliente para ver os carimbos.</p></div>
+    </div>
+
+    <div class="card">
       <h2>Planos de assinatura</h2>
       <p class="mut">Edite nome, preço, tudo que acompanha cada assinatura e o link de pagamento de cada plano (cada plano tem o seu valor).</p>
       <div id="planos-edit"></div>
@@ -76,31 +109,6 @@ a{color:var(--gold)}
       <label for="endereco">Endereço</label><input id="endereco">
       <label for="premio">Prêmio do cartão (10 carimbos)</label><input id="premio">
       <button class="btn btn-gold" id="salvar-config">Salvar</button>
-    </div>
-
-    <div class="card">
-      <h2>Barbeiros funcionários</h2>
-      <div id="lista-barbeiros"></div>
-      <label for="novo-nome">Nome do novo barbeiro</label><input id="novo-nome">
-      <label for="novo-pin">PIN dele (4 dígitos, só dele)</label>
-      <input id="novo-pin" inputmode="numeric" maxlength="4" placeholder="••••">
-      <button class="btn btn-gold" id="adicionar-barbeiro">Adicionar novo barbeiro</button>
-      <p class="mut" id="barbeiro-msg"></p>
-    </div>
-
-    <div class="card">
-      <h2>👑 Assinantes</h2>
-      <div class="resumo" id="resumo-assinantes"><p class="mut">Carregando…</p></div>
-      <label for="busca-assinante">🔍 Buscar assinante pelo nome</label>
-      <input id="busca-assinante" type="search" placeholder="Digite o nome do assinante" autocomplete="off">
-      <div id="lista-assinaturas"><p class="mut">Pesquise um assinante para ver os detalhes.</p></div>
-    </div>
-
-    <div class="card">
-      <h2>Clientes</h2>
-      <label for="busca-cliente">🔍 Buscar cliente pelo nome</label>
-      <input id="busca-cliente" type="search" placeholder="Digite o nome do cliente" autocomplete="off">
-      <div id="lista-clientes"><p class="mut">Pesquise um cliente para ver os carimbos.</p></div>
     </div>
     <p class="mut"><a href="index.html">← App do cliente</a> · <a href="barbeiro.html">Modo Barbeiro</a></p>
   </section>
@@ -235,6 +243,7 @@ function renderClientes() {
 }
 $('busca-cliente').addEventListener('input', renderClientes);
 let assinaturasCache = [];
+let abaAssinantes = 'ativo';
 // Situação de cada assinatura: ativo (pago e dentro da validade),
 // pendente (aguardando confirmar pagamento) ou vencido/pausado.
 function situacaoAssinatura(a) {
@@ -243,35 +252,49 @@ function situacaoAssinatura(a) {
   return a.pagamento_status === 'pago' ? 'ativo' : 'pendente';
 }
 function renderAssinantes() {
-  const ativos = assinaturasCache.filter(a => situacaoAssinatura(a) === 'ativo');
-  const pendentes = assinaturasCache.filter(a => situacaoAssinatura(a) === 'pendente');
+  const grupos = {
+    ativo: assinaturasCache.filter(a => situacaoAssinatura(a) === 'ativo'),
+    pendente: assinaturasCache.filter(a => situacaoAssinatura(a) === 'pendente'),
+    vencido: assinaturasCache.filter(a => situacaoAssinatura(a) === 'vencido')
+  };
+  const ativos = grupos.ativo;
+  const pendentes = grupos.pendente;
   const soma = lista => lista.reduce((s, a) => s + (Number(a.preco) || 0), 0);
   $('resumo-assinantes').innerHTML = `
     <div class="box"><div class="num">${ativos.length}</div><div class="rot">assinantes ativos</div></div>
     <div class="box"><div class="num">${brl(soma(ativos))}</div><div class="rot">soma das assinaturas / mês</div></div>
     <div class="box"><div class="num">${pendentes.length}</div><div class="rot">pagamentos pendentes</div></div>
     <div class="box"><div class="num">${brl(soma(pendentes))}</div><div class="rot">soma pendente / mês</div></div>`;
+  const nomesAbas = {ativo: 'Ativos', pendente: 'Pendentes', vencido: 'Inativos'};
+  document.querySelectorAll('[data-aba-assinantes]').forEach(botao => {
+    const aba = botao.dataset.abaAssinantes;
+    const selecionada = aba === abaAssinantes;
+    botao.textContent = `${nomesAbas[aba]} (${grupos[aba].length})`;
+    botao.classList.toggle('ativa', selecionada);
+    botao.setAttribute('aria-selected', selecionada ? 'true' : 'false');
+  });
   const termo = semAcento($('busca-assinante').value).trim();
-  if (!termo && !pendentes.length) {
-    $('lista-assinaturas').innerHTML = assinaturasCache.length
-      ? '<p class="mut">Pesquise um assinante para ver os detalhes.</p>'
-      : '<p class="mut">Nenhuma assinatura ainda.</p>';
-    return;
-  }
-  // Sem busca, mostra só quem está com pagamento pendente (para confirmar);
-  // a lista completa aparece pesquisando pelo nome.
-  const achados = termo
-    ? assinaturasCache.filter(a => semAcento(a.cliente).includes(termo))
-    : pendentes;
+  // A aba mostra todos daquele grupo; a busca filtra dentro da aba aberta.
+  const achados = grupos[abaAssinantes]
+    .filter(a => !termo || semAcento(a.cliente).includes(termo))
+    .sort((a, b) => String(a.cliente ?? '').localeCompare(String(b.cliente ?? ''), 'pt-BR'));
   if (!achados.length) {
-    $('lista-assinaturas').innerHTML = '<p class="mut">Nenhum assinante com esse nome.</p>';
+    const vazios = {
+      ativo: 'Nenhum assinante ativo ainda.',
+      pendente: 'Nenhum pagamento pendente.',
+      vencido: 'Nenhum assinante inativo.'
+    };
+    $('lista-assinaturas').innerHTML = `<p class="mut">${termo
+      ? 'Nenhum assinante com esse nome nesta aba.'
+      : vazios[abaAssinantes]}</p>`;
     return;
   }
   const rotulo = {ativo: '<span class="st-ativo">● Ativo</span>',
                   pendente: '<span class="st-pendente">● Pagamento pendente</span>',
-                  vencido: '<span class="st-vencido">● Vencido/pausado</span>'};
+                  vencido: '<span class="st-vencido">● Inativo — vencido/pausado</span>'};
   $('lista-assinaturas').innerHTML =
-    (termo ? '' : '<p class="mut">⏳ Aguardando confirmação de pagamento:</p>') +
+    (abaAssinantes === 'pendente' && !termo
+      ? '<p class="mut">⏳ Aguardando confirmação de pagamento:</p>' : '') +
     achados.map(a => {
     const sit = situacaoAssinatura(a);
     return `
@@ -286,6 +309,12 @@ function renderAssinantes() {
   }).join('');
 }
 $('busca-assinante').addEventListener('input', renderAssinantes);
+document.querySelectorAll('[data-aba-assinantes]').forEach(botao => {
+  botao.addEventListener('click', () => {
+    abaAssinantes = botao.dataset.abaAssinantes;
+    renderAssinantes();
+  });
+});
 async function listar() {
   const {data, error} = await db.rpc('chefe_listar', {p_token: sessao.token});
   if (error || !data.ok) return;
