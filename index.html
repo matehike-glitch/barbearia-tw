@@ -97,7 +97,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
     <div id="instalar-dica" style="display:none;border:2px solid var(--gold);background:#241d0c;border-radius:16px;padding:16px;margin:12px 0;line-height:1.6">📲 <b>Para virar app no seu celular:</b><br>
       <b>iPhone:</b> toque em <b>Compartilhar ⬆️</b> (embaixo, no Safari) &gt; <b>Adicionar à Tela de Início</b> &gt; <b>Adicionar</b>.<br>
       <b>Android:</b> toque nos <b>três pontinhos ⋮</b> do Chrome &gt; <b>Adicionar à tela inicial / Instalar app</b>.<br>
-      <span class="mut">Se abriu pelo Instagram ou WhatsApp e não apareceu a opção, abra o link no Safari/Chrome primeiro.</span></div>
+      <span class="mut">Se abriu pelo Instagram ou WhatsApp, toque em “Abrir no Safari para adicionar” e adicione por lá.</span></div>
   </div>
 
   <div class="card" id="promo" style="display:none">
@@ -635,7 +635,15 @@ setInterval(() => { if (cliente && db) atualizarCartao(); }, 30000);
   window.addEventListener('appinstalled', function () {
     btn.style.display = 'none'; dica.style.display = 'none';
   });
+  var ua = navigator.userAgent || '';
+  var ehIOS = /iPhone|iPad|iPod/.test(ua);
+  var navegadorInterno = /FBAN|FBAV|Instagram|WhatsApp|MicroMessenger|Line\/|Twitter/.test(ua);
+  var ehSafari = /Safari/.test(ua) && /Version\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  var abrirNoSafari = ehIOS && (navegadorInterno || !ehSafari);
+  var linkSafari = 'x-safari-https://' + location.host + location.pathname;
+  if (abrirNoSafari) btn.textContent = '🧭 Abrir no Safari para adicionar';
   btn.addEventListener('click', async function () {
+    if (abrirNoSafari) { location.href = linkSafari; return; }
     var evento = window.__twPrompt;
     if (evento) { // Android/Chrome: abre a caixinha oficial de instalar
       window.__twPrompt = null;
