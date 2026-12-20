@@ -126,15 +126,24 @@ function resultado(ok, html) {
   r.className = 'box ' + (ok ? 'green' : 'red');
   r.innerHTML = html;
 }
+
+function confirmarInline(pergunta, textoSim, aoConfirmar) {
+  resultado(false, '<h3>' + pergunta + '</h3>' +
+    '<button class="btn btn-gold" id="conf-sim">' + textoSim + '</button>' +
+    '<button class="btn btn-ghost" id="conf-nao">Cancelar</button>');
+  $('resultado').scrollIntoView({behavior:'smooth', block:'center'});
+  $('conf-sim').onclick = aoConfirmar;
+  $('conf-nao').onclick = () => resultado(false,
+    '<h3>Cancelado</h3><p class="mut">Nada foi registrado.</p>');
+}
 async function carimbarCliente(clienteId, avulso) {
   const {data, error} = await db.rpc('carimbar',
     {p_token: sessao.token, p_cliente: clienteId, p_avulso: !!avulso});
   if (error) { resultado(false, '<h3>Erro</h3><p>' + error.message + '</p>'); return; }
   if (!data.ok && data.erro === 'confirmar_avulso') {
-    const motivo = data.motivo ? data.cliente + ': ' + data.motivo + '.\n' : '';
-    if (confirm(motivo + 'Cliente sem plano ativo — carimbar como corte avulso?'))
-      return carimbarCliente(clienteId, true);
-    resultado(false, '<h3>Carimbo não registrado</h3><p class="mut">Você cancelou o carimbo avulso.</p>');
+    const motivo = data.motivo ? data.cliente + ': ' + data.motivo + '.<br>' : '';
+    confirmarInline(motivo + 'Cliente sem plano ativo — carimbar como corte avulso?',
+      'Sim, carimbar avulso ✂️', () => carimbarCliente(clienteId, true));
     return;
   }
   if (!data.ok) {
@@ -231,8 +240,11 @@ $('btn-bonus-topo').onclick = () => {
   $('busca').scrollIntoView({behavior: 'smooth', block: 'center'});
   $('busca').focus();
 };
-async function bonusIndicacao(c) {
-  if (!confirm('Dar bônus de indicação 👥 para ' + c.nome + '?')) return;
+function bonusIndicacao(c) {
+  confirmarInline('Dar bônus de indicação 👥 para ' + esc(c.nome) + '?',
+    'Sim, dar bônus 👥', () => darBonus(c));
+}
+async function darBonus(c) {
   const {data, error} = await db.rpc('bonus_indicacao_manual',
     {p_token: sessao.token, p_nome: c.nome, p_whats: c.whatsapp});
   if (error || !data.ok) {
@@ -340,11 +352,15 @@ async function buscarClientes(termo) {
   box.querySelectorAll('[data-gerar-codigo]').forEach(btn =>
     btn.onclick = () => gerarCodigo(btn));
   box.querySelectorAll('[data-carimbar]').forEach(btn =>
-    btn.onclick = async () => {
-      if (btn.dataset.avulso &&
-          !confirm('Cliente sem plano ativo — carimbar como corte avulso?')) return;
-      await carimbarCliente(btn.dataset.carimbar, !!btn.dataset.avulso);
-      buscarClientes($('busca').value.trim());
+    btn.onclick = () => {
+      const fazer = async () => {
+        await carimbarCliente(btn.dataset.carimbar, !!btn.dataset.avulso);
+        buscarClientes($('busca').value.trim());
+      };
+      if (btn.dataset.avulso)
+        confirmarInline('Cliente sem plano ativo — carimbar como corte avulso?',
+          'Sim, carimbar avulso ✂️', fazer);
+      else fazer();
     });
 }
 
