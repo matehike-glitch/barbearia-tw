@@ -86,10 +86,11 @@ a{color:var(--gold)}
     </div>
 
     <div class="card">
-      <h2>Clientes</h2>
+      <h2>👥 Clientes cadastrados</h2>
+      <p class="mut" id="clientes-total"></p>
       <label for="busca-cliente">🔍 Buscar cliente pelo nome</label>
       <input id="busca-cliente" type="search" placeholder="Digite o nome do cliente" autocomplete="off">
-      <div id="lista-clientes"><p class="mut">Pesquise um cliente para ver os carimbos.</p></div>
+      <div id="lista-clientes"><p class="mut">Carregando cadastrados…</p></div>
     </div>
 
     <div class="card">
@@ -241,26 +242,37 @@ function historicoHtml(hist) {
   ).join('');
 }
 let clientesCache = [];
+let clientesExpandido = false;
 const semAcento = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function renderClientes() {
+  // Todos os cadastrados (sem filtro de assinatura), ordem alfabética A–Z.
+  const todos = [...clientesCache].sort((a, b) =>
+    semAcento(a.nome).localeCompare(semAcento(b.nome), 'pt-BR'));
+  $('clientes-total').textContent = todos.length
+    ? todos.length + (todos.length === 1 ? ' pessoa cadastrada' : ' pessoas cadastradas')
+    : '';
   const termo = semAcento($('busca-cliente').value).trim();
-  if (!termo) {
-    $('lista-clientes').innerHTML = '<p class="mut">Pesquise um cliente para ver os carimbos.</p>';
-    return;
-  }
-  const achados = clientesCache.filter(c => semAcento(c.nome).includes(termo));
+  const achados = termo ? todos.filter(c => semAcento(c.nome).includes(termo)) : todos;
   if (!achados.length) {
-    $('lista-clientes').innerHTML = '<p class="mut">Nenhum cliente com esse nome.</p>';
+    $('lista-clientes').innerHTML = '<p class="mut">' +
+      (termo ? 'Nenhum cliente com esse nome.' : 'Nenhum cliente cadastrado ainda.') + '</p>';
     return;
   }
+  // Sem busca: mostra só os 4 primeiros; "Ver todos" abre o resto.
+  const mostrarTodos = termo || clientesExpandido || achados.length <= 4;
+  const visiveis = mostrarTodos ? achados : achados.slice(0, 4);
   const agora = Date.now();
-  $('lista-clientes').innerHTML = achados.map(c => {
+  $('lista-clientes').innerHTML = visiveis.map(c => {
     const sumido = c.ultimo_carimbo && (agora - new Date(c.ultimo_carimbo)) > 28*864e5;
-    return `<div class="linha"><span><b>${escHtml(c.nome)}</b>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}<br>
-      <small class="mut">${c.whatsapp} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small>${historicoHtml(c.historico)}</span></div>`;
-  }).join('');
+    return `<div class="linha"><span>${fotoHtml(c.foto, c.nome)}<b>${escHtml(c.nome)}</b><br>
+      <small class="mut">${escHtml(c.whatsapp)} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small>${historicoHtml(c.historico)}${codigoHtml(c)}</span></div>`;
+  }).join('') + (!termo && achados.length > 4
+    ? `<button class="btn btn-ghost" id="clientes-ver-mais">${clientesExpandido
+        ? 'Ver menos ▲' : 'Ver todos (' + achados.length + ') ▼'}</button>` : '');
   $('lista-clientes').querySelectorAll('[data-gerar-codigo]').forEach(btn =>
     btn.onclick = () => gerarCodigo(btn));
+  const btnMais = $('clientes-ver-mais');
+  if (btnMais) btnMais.onclick = () => { clientesExpandido = !clientesExpandido; renderClientes(); };
 }
 $('busca-cliente').addEventListener('input', renderClientes);
 let assinaturasCache = [];
