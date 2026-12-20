@@ -46,9 +46,10 @@ a{color:var(--gold)}
     </div>
 
     <div class="card">
-      <h2>Preços dos planos</h2>
+      <h2>Planos de assinatura</h2>
+      <p class="mut">Edite nome, preço e tudo que acompanha cada assinatura.</p>
       <div id="planos-edit"></div>
-      <button class="btn btn-gold" id="salvar-planos">Salvar preços</button>
+      <button class="btn btn-gold" id="salvar-planos">Salvar planos</button>
     </div>
 
     <div class="card">
@@ -125,9 +126,23 @@ async function mostrarPainel() {
     db.from('planos').select('*').eq('ativo',true).order('ordem'),
     db.rpc('listar_barbeiros')
   ]);
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   $('planos-edit').innerHTML = (p || []).map(pl => `
-    <label>${pl.nome} — preço/mês (R$)</label>
-    <input data-plano="${pl.id}" data-nome="${pl.nome}" type="number" step="0.01" min="0" value="${pl.preco}">`).join('');
+    <div data-plano-box="${pl.id}" style="border:1px solid #2a2416;border-radius:16px;padding:14px;margin:14px 0">
+      <label>Nome do plano</label>
+      <input data-campo="nome" value="${esc(pl.nome)}">
+      <label>Preço por mês (R$)</label>
+      <input data-campo="preco" type="number" step="0.01" min="0" value="${pl.preco}">
+      <label>Descrição</label>
+      <input data-campo="descricao" value="${esc(pl.descricao)}">
+      <label>O que acompanha a assinatura (um item por linha)</label>
+      <textarea data-campo="beneficios" rows="4" placeholder="2 cortes por mês&#10;Acabamento na navalha">${esc((pl.beneficios || []).join('\n'))}</textarea>
+      <label>Cortes por mês (vazio = ilimitado)</label>
+      <input data-campo="cortes_mes" type="number" step="1" min="1" value="${pl.cortes_mes ?? ''}" placeholder="Ilimitado">
+      <label>Selo (ex.: Mais escolhido)</label>
+      <input data-campo="selo" value="${esc(pl.selo)}">
+      <label><input data-campo="destaque" type="checkbox" style="width:auto" ${pl.destaque ? 'checked' : ''}> Plano em destaque</label>
+    </div>`).join('');
   if (c) {
     $('promo-ativa').checked = c.promo_ativa;
     $('promo-titulo').value = c.promo_titulo; $('promo-texto').value = c.promo_texto;
@@ -169,11 +184,28 @@ window.desativar = async id => {
   mostrarPainel();
 };
 $('salvar-planos').onclick = async () => {
-  for (const input of document.querySelectorAll('[data-plano]')) {
-    await db.rpc('chefe_salvar_plano', {p_token: sessao.token, p_plano: input.dataset.plano,
-      p_preco: Number(input.value), p_nome: input.dataset.nome});
+  for (const box of document.querySelectorAll('[data-plano-box]')) {
+    const campo = n => box.querySelector(`[data-campo="${n}"]`);
+    const cortes = campo('cortes_mes').value.trim();
+    const {data, error} = await db.rpc('chefe_salvar_plano', {
+      p_token: sessao.token, p_plano: box.dataset.planoBox,
+      p: {
+        nome: campo('nome').value.trim(),
+        preco: Number(campo('preco').value),
+        descricao: campo('descricao').value.trim(),
+        beneficios: campo('beneficios').value.split('\n').map(x => x.trim()).filter(Boolean),
+        cortes_mes: cortes === '' ? null : Number(cortes),
+        selo: campo('selo').value.trim(),
+        destaque: campo('destaque').checked
+      }});
+    if (error || !data || !data.ok) {
+      alert('Não deu certo salvar ' + (campo('nome').value || 'um plano') + ': ' +
+        ((data && data.erro) || 'tente de novo'));
+      return;
+    }
   }
-  alert('Preços salvos! Já valem para todos os celulares.');
+  alert('Planos salvos! Já valem para todos os celulares.');
+  mostrarPainel();
 };
 $('salvar-config').onclick = async () => {
   const {data} = await db.rpc('chefe_salvar_config', {p_token: sessao.token, p: {
