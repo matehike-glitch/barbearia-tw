@@ -469,7 +469,7 @@ async function atualizarCartao() {
       <h3>Assinante ${a.plano} — pagamento pendente</h3>
       <p>Barbeiro: <b>${a.barbeiro}</b><br>Valor do plano: <b>${brl(valor)}</b></p>
       <p>Já pagou? Envie o comprovante para a barbearia conferir. Seu cartão libera (fica verde) após o barbeiro conferir o comprovante ou o extrato e confirmar o pagamento.</p>
-      <a class="btn btn-wa" href="${comprovanteLink(data.nome, a.plano, valor)}" target="_blank" rel="noopener">Já paguei — enviar comprovante no WhatsApp</a></div>`;
+      <button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(data.nome, a.plano, valor)}')">Já paguei — enviar comprovante no WhatsApp</button></div>`;
   } else {
     $('assinatura-box').innerHTML = `<div class="box red">
       <span class="pill r">✕ NÃO PODE CORTAR</span>
@@ -487,6 +487,16 @@ async function atualizarCartao() {
   $('indique-dica').textContent = 'Seu código de indicação: ' + cliente.codigo;
 }
 
+
+// Marca no sistema que o comprovante foi enviado (só aí a assinatura
+// pendente aparece no painel do chefe) e abre o WhatsApp.
+window.enviarComprovante = async link => {
+  try {
+    await db.rpc('cliente_enviar_comprovante', {p_cliente:cliente.id, p_nome:cliente.nome,
+      p_whats:cliente.whatsapp, p_dispositivo:tokenDispositivo(cliente.whatsapp)});
+  } catch(e) {}
+  window.open(link, '_blank', 'noopener');
+};
 window.abrirAssinatura = planoId => {
   if (!cliente) {
     document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
@@ -521,7 +531,7 @@ $('confirmar-assinatura').onclick = async () => {
   $('modal-msg').innerHTML = (linkPagamento
     ? `Assinatura criada! <a class="gold" href="${linkPagamento.replace(/"/g,'&quot;')}" target="_blank" rel="noopener">Pagar na InfinitePay</a> e depois envie o comprovante: seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`
     : `Assinatura criada! <a class="gold" href="${waLink('Olá! Sou ' + cliente.nome + ' e acabei de assinar o plano ' + planoEscolhido.nome + ' (' + brl(planoEscolhido.preco) + '/mês) pelo app. Como faço o pagamento?')}" target="_blank" rel="noopener">Combinar o pagamento pelo WhatsApp</a> — seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`)
-    + `<p><a class="btn btn-wa" href="${comprovanteLink(cliente.nome, planoEscolhido.nome, planoEscolhido.preco)}" target="_blank" rel="noopener">Já paguei — enviar comprovante no WhatsApp</a></p>`;
+    + `<p><button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(cliente.nome, planoEscolhido.nome, planoEscolhido.preco)}')">Já paguei — enviar comprovante no WhatsApp</button></p>`;
   await atualizarCartao();
 };
 $('btn-cartao').onclick = () => abrirCartao(null);

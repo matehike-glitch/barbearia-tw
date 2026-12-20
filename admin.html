@@ -67,7 +67,7 @@ a{color:var(--gold)}
       <div class="resumo" id="resumo-assinantes"><p class="mut">Carregando…</p></div>
       <div class="abas-assinantes" role="tablist" aria-label="Grupos de assinantes">
         <button class="aba-assinante ativa" type="button" role="tab" aria-selected="true" data-aba-assinantes="ativo">Ativos</button>
-        <button class="aba-assinante" type="button" role="tab" aria-selected="false" data-aba-assinantes="pendente">Pendentes</button>
+        <button class="aba-assinante" type="button" role="tab" aria-selected="false" data-aba-assinantes="pendente">Pendentes (comprovante)</button>
         <button class="aba-assinante" type="button" role="tab" aria-selected="false" data-aba-assinantes="vencido">Inativos</button>
       </div>
       <label for="busca-assinante">🔍 Buscar assinante pelo nome</label>
@@ -284,9 +284,9 @@ function renderAssinantes() {
   $('resumo-assinantes').innerHTML = `
     <div class="box"><div class="num">${ativos.length}</div><div class="rot">assinantes ativos</div></div>
     <div class="box"><div class="num">${brl(soma(ativos))}</div><div class="rot">soma das assinaturas / mês</div></div>
-    <div class="box"><div class="num">${pendentes.length}</div><div class="rot">pagamentos pendentes</div></div>
+    <div class="box"><div class="num">${pendentes.length}</div><div class="rot">comprovantes aguardando conferência</div></div>
     <div class="box"><div class="num">${brl(soma(pendentes))}</div><div class="rot">soma pendente / mês</div></div>`;
-  const nomesAbas = {ativo: 'Ativos', pendente: 'Pendentes', vencido: 'Inativos'};
+  const nomesAbas = {ativo: 'Ativos', pendente: 'Pendentes — aguardando conferência do comprovante', vencido: 'Inativos'};
   document.querySelectorAll('[data-aba-assinantes]').forEach(botao => {
     const aba = botao.dataset.abaAssinantes;
     const selecionada = aba === abaAssinantes;
