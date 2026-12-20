@@ -224,25 +224,20 @@ $('btn-camera').onclick = async () => {
   resultado(false, '<h3>Câmera não abriu</h3><p>Permita o uso da câmera ou use a busca 🔍 / o carimbo manual.</p>');
 };
 async function carimbarManual(avulso) {
-  const {data, error} = await db.rpc('carimbar_manual',
-    {p_token: sessao.token, p_nome: $('manual-nome').value,
-     p_whats: $('manual-whats').value, p_avulso: !!avulso});
+  const nome = $('manual-nome').value.trim();
+  const digitos = v => String(v ?? '').replace(/\D/g, '');
+  const whatsDigitado = digitos($('manual-whats').value).slice(-11);
+  const dadosIncorretos = () =>
+    resultado(false, '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp do cliente e tente novamente.</p>');
+  if (nome.length < 2 || whatsDigitado.length < 10) { dadosIncorretos(); return; }
+  const {data, error} = await db.rpc('buscar_clientes',
+    {p_token: sessao.token, p_termo: nome});
   if (error) { resultado(false, '<h3>Erro</h3><p>' + error.message + '</p>'); return; }
-  if (!data.ok && data.erro === 'confirmar_avulso') {
-    const motivo = data.motivo ? data.cliente + ': ' + data.motivo + '.\n' : '';
-    if (confirm(motivo + 'Cliente sem plano ativo — carimbar como corte avulso?'))
-      return carimbarManual(true);
-    resultado(false, '<h3>Carimbo não registrado</h3><p class="mut">Você cancelou o carimbo avulso.</p>');
-    return;
-  }
-  if (!data.ok) {
-    resultado(false, data.erro === 'dados_incorretos'
-      ? '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp do cliente e tente novamente.</p>'
-      : `<h3>✕ NÃO PODE CORTAR</h3><p>${data.erro}</p>`);
-    return;
-  }
-  resultado(true, `<h3>${data.avulso ? '✓ Corte avulso carimbado! ✂️' : '✓ Corte do plano carimbado! ✂️'}</h3>
-    <p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.</p>`);
+  if (!data.ok) { resultado(false, '<h3>Erro</h3><p>' + data.erro + '</p>'); return; }
+  const cliente = (data.clientes || []).find(c =>
+    digitos(c.whatsapp).slice(-11) === whatsDigitado);
+  if (!cliente) { dadosIncorretos(); return; }
+  return carimbarCliente(cliente.cliente_id, !!avulso);
 }
 $('btn-manual').onclick = () => carimbarManual(false);
 $('btn-bonus').onclick = async () => {
