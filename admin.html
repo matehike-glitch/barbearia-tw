@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Barbearia TW — Painel do chefe</title>
 <meta name="theme-color" content="#0d0c09">
+<link rel="manifest" href="manifest-admin.json">
+<script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__twPrompt=e;});</script>
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -52,6 +54,11 @@ a{color:var(--gold)}
 <body>
 <div class="wrap">
   <h1>👑 Painel do <span class="gold">chefe</span></h1>
+    <button class="btn btn-ghost" id="btn-instalar" type="button" style="margin-top:12px">📲 Adicionar à tela inicial</button>
+    <div id="instalar-dica" style="display:none;border:2px solid var(--gold);background:#241d0c;border-radius:16px;padding:16px;margin:12px 0;line-height:1.6">📲 <b>Para virar app no seu celular:</b><br>
+      <b>iPhone:</b> toque em <b>Compartilhar ⬆️</b> (embaixo, no Safari) &gt; <b>Adicionar à Tela de Início</b> &gt; <b>Adicionar</b>.<br>
+      <b>Android:</b> toque nos <b>três pontinhos ⋮</b> do Chrome &gt; <b>Adicionar à tela inicial / Instalar app</b>.<br>
+      <span class="mut">Se abriu pelo Instagram ou WhatsApp e não apareceu a opção, abra o link no Safari/Chrome primeiro.</span></div>
 
   <section class="card" id="tela-login">
     <a class="btn btn-ghost" href="index.html">← Voltar para a página inicial</a>
@@ -575,6 +582,42 @@ $('adicionar-barbeiro').onclick = async () => {
   if (data && data.ok) mostrarPainel();
 };
 carregar();
+</script>
+<script>
+// Botão "Adicionar à tela inicial" (PWA)
+(function () {
+  var btn = document.getElementById('btn-instalar');
+  var dica = document.getElementById('instalar-dica');
+  if (!btn || !dica) return;
+  var jaInstalado = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone === true;
+  if (jaInstalado) { btn.style.display = 'none'; return; }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); window.__twPrompt = e;
+  });
+  window.addEventListener('appinstalled', function () {
+    btn.style.display = 'none'; dica.style.display = 'none';
+  });
+  btn.addEventListener('click', async function () {
+    var evento = window.__twPrompt;
+    if (evento) { // Android/Chrome: abre a caixinha oficial de instalar
+      window.__twPrompt = null;
+      evento.prompt();
+      try {
+        var escolha = await evento.userChoice;
+        if (escolha && escolha.outcome === 'accepted') btn.style.display = 'none';
+      } catch (e) {}
+      return;
+    }
+    // iPhone / navegador interno: mostra o passo a passo na tela
+    var abrir = dica.style.display !== 'block';
+    dica.style.display = abrir ? 'block' : 'none';
+    if (abrir) dica.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+})();
 </script>
 </body>
 </html>
