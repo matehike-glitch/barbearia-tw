@@ -263,7 +263,7 @@ const fotoHtml = (foto, nome) => (typeof foto === 'string' && foto.startsWith('d
 const waCliente = (whats, txt) => {
   let d = String(whats ?? '').replace(/\D/g, '');
   if (d.length <= 11) d = '55' + d;
-  return 'whatsapp://send?phone=' + d + '&text=' + encodeURIComponent(txt);
+  return 'https://api.whatsapp.com/send?phone=' + d + '&text=' + encodeURIComponent(txt);
 };
 const codigoHtml = c => c.codigo_pendente ? `<div class="codigo-box">
     <p>🔒 Código de acesso de <b>${esc(c.nome)}</b>:</p>

@@ -219,7 +219,7 @@ const comprovanteLink = (nome, plano, valor) => waLink(
 const waLink = txt => {
   let d = String(config && config.whatsapp ? config.whatsapp : '5569993451539').replace(/\D/g, '');
   if (d.length <= 11) d = '55' + d;
-  return 'whatsapp://send?phone=' + d + '&text=' + encodeURIComponent(txt);
+  return 'https://api.whatsapp.com/send?phone=' + d + '&text=' + encodeURIComponent(txt);
 };
 
 async function carregar() {
@@ -535,7 +535,7 @@ async function atualizarCartao() {
   new QRCode($('qrcode'), {text: cliente.id, width:180, height:180});
   $('pedir-carimbo').href = waLink(`Olá! Sou ${cliente.nome}, do cartão fidelidade da Barbearia TW. Vim cortar e quero meu carimbo!`);
   const link = location.origin + location.pathname + '?indicacao=' + cliente.codigo;
-  $('indicar-wa').href = 'whatsapp://send?text=' + encodeURIComponent(
+  $('indicar-wa').href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(
     `Fala! Indico a Barbearia TW pra você: planos mensais de corte e cartão fidelidade. Assina pelo meu link: ${link}`);
   $('copiar-indicacao').onclick = () => { navigator.clipboard.writeText(link); alert('Link de indicação copiado!'); };
   $('indique-dica').textContent = 'Seu código de indicação: ' + cliente.codigo;
