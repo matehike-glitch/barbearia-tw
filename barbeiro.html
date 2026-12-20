@@ -26,7 +26,9 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #3a3220;backgr
 .box{border-radius:18px;padding:20px;margin:16px 0;display:none}
 .box.green{border:2px solid var(--green);background:#06240f;display:block}
 .box.red{border:2px solid var(--red);background:#2a0d0a;display:block}
-#reader{border-radius:16px;overflow:hidden}
+#reader{border-radius:16px;overflow:hidden;cursor:pointer}
+#reader video{width:100%!important;height:auto!important}
+#qr-dica{display:none;text-align:center;margin:10px 0 2px}
 a{color:var(--gold)}
 .cliente{border-radius:16px;padding:16px;margin:12px 0;border:1px solid #3a3220;background:#100e0a}
 .cliente.verde{border:2px solid var(--green);background:#06240f}
@@ -60,6 +62,8 @@ a{color:var(--gold)}
       <div id="busca-resultados"></div>
       <button class="btn btn-gold" id="btn-camera">📷 Ler QR Code do cliente</button>
       <div id="reader"></div>
+      <p class="mut" id="qr-dica">Aponte para o QR do cliente, a uns 20 cm, com boa luz. Toque na tela para focar.</p>
+      <button class="btn btn-ghost" id="btn-manual-codigo">⌨️ Digitar código manualmente</button>
       <label for="manual-nome">Ou carimbo manual — nome do cliente</label>
       <input id="manual-nome" placeholder="Nome completo">
       <label for="manual-whats">WhatsApp do cliente</label>
@@ -130,15 +134,81 @@ async function carimbarCliente(clienteId) {
     <p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.<br>Carimbado por ${data.barbeiro}.</p>
     <p class="mut">O cartão no celular do cliente já atualizou sozinho.</p>`);
 }
-$('btn-camera').onclick = async () => {
-  if (scanner) { await scanner.stop().catch(()=>{}); scanner = null; $('reader').innerHTML=''; return; }
-  scanner = new Html5Qrcode('reader');
+let videoTrack = null;
+async function fecharScanner() {
+  if (scanner) { await scanner.stop().catch(()=>{}); scanner = null; }
+  videoTrack = null;
+  $('reader').innerHTML = '';
+  $('qr-dica').style.display = 'none';
+  $('btn-camera').textContent = '📷 Ler QR Code do cliente';
+}
+async function aplicarFocoEZoom() {
   try {
-    await scanner.start({facingMode:'environment'}, {fps:10, qrbox:240}, async texto => {
-      await scanner.stop().catch(()=>{}); scanner = null; $('reader').innerHTML='';
-      carimbarCliente(texto.trim());
-    });
-  } catch(e) { resultado(false, '<h3>Câmera não abriu</h3><p>Permita o uso da câmera ou use o carimbo manual.</p>'); }
+    const video = document.querySelector('#reader video');
+    videoTrack = video && video.srcObject ? video.srcObject.getVideoTracks()[0] : null;
+    if (!videoTrack || !videoTrack.getCapabilities) return;
+    const caps = videoTrack.getCapabilities() || {};
+    const avancado = [];
+    if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous'))
+      avancado.push({focusMode: 'continuous'});
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      const zoom = Math.min(Math.max(1.8, caps.zoom.min), caps.zoom.max);
+      avancado.push({zoom});
+    }
+    if (avancado.length) await videoTrack.applyConstraints({advanced: avancado});
+  } catch(e) { /* foco/zoom nem todo celular aceita — segue sem */ }
+}
+$('reader').addEventListener('click', async ev => {
+  if (!videoTrack) return;
+  const r = $('reader').getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+  const y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+  try {
+    await videoTrack.applyConstraints({advanced: [{pointsOfInterest: [{x, y}], focusMode: 'single-shot'}]});
+  } catch(e) {
+    try { await videoTrack.applyConstraints({advanced: [{focusMode: 'single-shot'}]}); } catch(e2) {}
+  }
+  setTimeout(async () => {
+    try { await videoTrack.applyConstraints({advanced: [{focusMode: 'continuous'}]}); } catch(e) {}
+  }, 700);
+});
+$('btn-manual-codigo').onclick = () => {
+  $('manual-nome').scrollIntoView({behavior: 'smooth', block: 'center'});
+  $('manual-nome').focus();
+};
+$('btn-camera').onclick = async () => {
+  if (scanner) { await fecharScanner(); return; }
+  const aoLer = async texto => { await fecharScanner(); carimbarCliente(texto.trim()); };
+  const config = {
+    fps: 20,
+    aspectRatio: 1,
+    disableFlip: false,
+    qrbox: (largura, altura) => {
+      const menor = Math.min(largura, altura);
+      let lado = Math.round(menor * 0.85);
+      lado = Math.max(Math.min(280, menor), lado);
+      lado = Math.min(lado, menor);
+      return {width: lado, height: lado};
+    }
+  };
+  const tentativas = [
+    {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080},
+     advanced: [{focusMode: 'continuous'}]},
+    {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}},
+    {facingMode: 'environment'}
+  ];
+  for (const restricoes of tentativas) {
+    try {
+      $('reader').innerHTML = '';
+      scanner = new Html5Qrcode('reader');
+      await scanner.start(restricoes, {...config, videoConstraints: restricoes}, aoLer, () => {});
+      $('qr-dica').style.display = 'block';
+      $('btn-camera').textContent = '✕ Fechar câmera';
+      aplicarFocoEZoom();
+      return;
+    } catch(e) { scanner = null; $('reader').innerHTML = ''; }
+  }
+  resultado(false, '<h3>Câmera não abriu</h3><p>Permita o uso da câmera ou use a busca 🔍 / o carimbo manual.</p>');
 };
 $('btn-manual').onclick = async () => {
   const {data, error} = await db.rpc('carimbar_manual',
