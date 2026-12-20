@@ -106,6 +106,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
   <section class="card" id="cadastro">
     <h2>Meu cartão fidelidade</h2>
     <div class="aviso" id="aviso-config">⚠️ O app ainda não foi ligado ao banco. Cole a URL e a chave do Supabase no arquivo <b>config.js</b>.</div>
+    <div id="form-cadastro">
     <label for="nome">Seu nome</label>
     <input id="nome" autocomplete="name" placeholder="Nome completo">
     <label for="whats">Seu WhatsApp (com DDD)</label>
@@ -113,6 +114,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
     <label for="email">Seu e-mail (para receber o código de acesso)</label>
     <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="voce@email.com">
     <p><button class="btn btn-gold" id="btn-cartao">Criar / abrir meu cartão</button></p>
+    </div>
     <div id="codigo-box">
       <h3>🔒 Por segurança, confirme que é você</h3>
       <div id="codigo-email-area" style="display:none">
@@ -137,7 +139,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
       </div>
       <h2 id="cartao-nome"></h2>
       <img id="cartao-foto" class="foto-cliente" alt="Minha foto" style="display:none">
-      <p><label class="btn btn-ghost" for="foto-input" id="foto-label" style="margin:0">📸 Adicionar minha foto (segurança)</label>
+      <p id="foto-area"><label class="btn btn-ghost" for="foto-input" id="foto-label" style="margin:0">📸 Adicionar minha foto (segurança)</label>
       <input id="foto-input" type="file" accept="image/*" capture="user" style="display:none"></p>
       <p class="mut" id="foto-msg" style="text-align:center"></p>
       <div id="email-box">
@@ -153,7 +155,7 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
       <div id="qrcode"></div>
       <p class="mut" style="text-align:center">Mostre este QR Code ao barbeiro a cada visita: ele lê e o carimbo cai sozinho aqui.</p>
       <p><a class="btn btn-wa" id="pedir-carimbo" target="_blank" rel="noopener">Pedir meu carimbo no WhatsApp</a></p>
-      <p><button class="btn btn-gold" id="trocar-cadastro">⇄ Trocar cadastro</button></p>
+      <p style="text-align:center"><button class="btn btn-ghost" id="trocar-cadastro" style="width:auto;padding:8px 18px;font-size:14px;opacity:.75">⇄ Trocar cadastro</button></p>
     </div>
   </section>
 
@@ -256,6 +258,10 @@ async function carregar() {
     if (salvo.email) $('email').value = salvo.email; abrirCartao(salvo); }
 }
 
+let formManual = false;
+function mostrarFormulario(mostrar) {
+  $('form-cadastro').style.display = mostrar ? 'block' : 'none';
+}
 async function abrirCartao(salvo) {
   const nome = salvo ? salvo.nome : $('nome').value.trim();
   const whats = salvo ? salvo.whatsapp : $('whats').value.trim();
@@ -292,6 +298,7 @@ async function mostrarCodigo(nome, whats, dados) {
   pendenteCodigo = {nome, whatsapp: whats,
                     email: temEmail ? dados.email : null, temEmail};
   modoCodigo = temEmail ? 'email' : 'barbeiro';
+  mostrarFormulario(true);
   $('cartao').style.display = 'none';
   $('codigo-box').style.display = 'block';
   $('codigo-msg').textContent = '';
@@ -397,7 +404,7 @@ $('btn-salvar-email').onclick = async () => {
   cliente.email = data.email;
   localStorage.setItem('tw_cliente', JSON.stringify(cliente));
   $('email').value = data.email;
-  $('email-msg').textContent = 'E-mail salvo! Da próxima vez o código cai direto nele. ✅';
+  $('email-box').style.display = 'none';
 };
 $('foto-input').addEventListener('change', async ev => {
   const arq = ev.target.files && ev.target.files[0];
@@ -440,7 +447,10 @@ function comprimirFoto(arq) {
 }
 
 function mostrarDadosIncorretos() {
+  mostrarFormulario(true);
   $('cartao').style.display = 'block';
+  $('foto-area').style.display = 'none';
+  $('email-box').style.display = 'none';
   $('cartao-nome').textContent = '';
   $('cartao-foto').style.display = 'none';
   $('codigo-box').style.display = 'none';
@@ -462,14 +472,17 @@ async function atualizarCartao() {
   }
   if (error || !data.ok) { mostrarDadosIncorretos(); return; }
   $('codigo-box').style.display = 'none';
+  if (!formManual) mostrarFormulario(false);
   $('cartao').style.display = 'block';
   $('cartao-nome').textContent = data.nome.toUpperCase();
   const temFoto = typeof data.foto === 'string' && data.foto.startsWith('data:image/');
   $('cartao-foto').style.display = temFoto ? 'block' : 'none';
   if (temFoto) $('cartao-foto').src = data.foto;
-  $('foto-label').textContent = temFoto
-    ? '📸 Trocar minha foto' : '📸 Adicionar minha foto (segurança)';
+  $('foto-area').style.display = temFoto ? 'none' : 'block';
+  $('foto-label').textContent = '📸 Adicionar minha foto (segurança)';
+  if (temFoto) $('foto-msg').textContent = '';
   cliente.email = data.email || null;
+  $('email-box').style.display = data.email ? 'none' : 'block';
   $('email-cartao').value = data.email || '';
   $('email-dica').textContent = data.email
     ? 'Código automático vai para ' + (data.email_mascarado || data.email) +
@@ -536,6 +549,7 @@ window.enviarComprovante = async link => {
 };
 window.abrirAssinatura = planoId => {
   if (!cliente) {
+    mostrarFormulario(true);
     document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
     alert('Primeiro crie seu cartão com nome e WhatsApp, depois assine.');
     return;
@@ -571,8 +585,10 @@ $('confirmar-assinatura').onclick = async () => {
     + `<p><button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(cliente.nome, planoEscolhido.nome, planoEscolhido.preco)}')">Já paguei — enviar comprovante no WhatsApp</button></p>`;
   await atualizarCartao();
 };
-$('btn-cartao').onclick = () => abrirCartao(null);
+$('btn-cartao').onclick = () => { formManual = false; abrirCartao(null); };
 $('trocar-cadastro').onclick = () => {
+  formManual = true;
+  mostrarFormulario(true);
   document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
   setTimeout(() => { $('nome').focus(); $('nome').select(); }, 500);
 };
