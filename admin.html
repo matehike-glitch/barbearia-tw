@@ -26,6 +26,11 @@ input,textarea{width:100%;padding:14px;border-radius:14px;border:1px solid #3a32
 .codigo-box .codigo{font-size:30px;font-weight:800;letter-spacing:6px;color:var(--gold)}
 .btn-wa{background:var(--green);color:#04150a}
 .linha{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid #2a2416;padding:12px 0}
+.resumo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.resumo .box{border:1px solid #2a2416;border-radius:16px;padding:14px;text-align:center}
+.resumo .num{font-size:26px;font-weight:800;color:var(--gold)}
+.resumo .rot{color:var(--mut);font-size:13px}
+.st-ativo{color:var(--green);font-weight:700}.st-pendente{color:#f5c542;font-weight:700}.st-vencido{color:var(--red);font-weight:700}
 .chefe-btn{width:100%;padding:26px;border-radius:18px;border:2px solid var(--gold);background:#241d0c;color:var(--txt);font-size:24px;font-weight:800;cursor:pointer}
 a{color:var(--gold)}
 </style>
@@ -84,8 +89,11 @@ a{color:var(--gold)}
     </div>
 
     <div class="card">
-      <h2>Assinaturas</h2>
-      <div id="lista-assinaturas"><p class="mut">Carregando…</p></div>
+      <h2>👑 Assinantes</h2>
+      <div class="resumo" id="resumo-assinantes"><p class="mut">Carregando…</p></div>
+      <label for="busca-assinante">🔍 Buscar assinante pelo nome</label>
+      <input id="busca-assinante" type="search" placeholder="Digite o nome do assinante" autocomplete="off">
+      <div id="lista-assinaturas"><p class="mut">Pesquise um assinante para ver os detalhes.</p></div>
     </div>
 
     <div class="card">
@@ -226,17 +234,63 @@ function renderClientes() {
   }).join('');
 }
 $('busca-cliente').addEventListener('input', renderClientes);
+let assinaturasCache = [];
+// Situação de cada assinatura: ativo (pago e dentro da validade),
+// pendente (aguardando confirmar pagamento) ou vencido/pausado.
+function situacaoAssinatura(a) {
+  const vencida = a.status !== 'ativa' || (a.fim && new Date(a.fim) <= new Date());
+  if (vencida) return 'vencido';
+  return a.pagamento_status === 'pago' ? 'ativo' : 'pendente';
+}
+function renderAssinantes() {
+  const ativos = assinaturasCache.filter(a => situacaoAssinatura(a) === 'ativo');
+  const pendentes = assinaturasCache.filter(a => situacaoAssinatura(a) === 'pendente');
+  const soma = lista => lista.reduce((s, a) => s + (Number(a.preco) || 0), 0);
+  $('resumo-assinantes').innerHTML = `
+    <div class="box"><div class="num">${ativos.length}</div><div class="rot">assinantes ativos</div></div>
+    <div class="box"><div class="num">${brl(soma(ativos))}</div><div class="rot">soma das assinaturas / mês</div></div>
+    <div class="box"><div class="num">${pendentes.length}</div><div class="rot">pagamentos pendentes</div></div>
+    <div class="box"><div class="num">${brl(soma(pendentes))}</div><div class="rot">soma pendente / mês</div></div>`;
+  const termo = semAcento($('busca-assinante').value).trim();
+  if (!termo && !pendentes.length) {
+    $('lista-assinaturas').innerHTML = assinaturasCache.length
+      ? '<p class="mut">Pesquise um assinante para ver os detalhes.</p>'
+      : '<p class="mut">Nenhuma assinatura ainda.</p>';
+    return;
+  }
+  // Sem busca, mostra só quem está com pagamento pendente (para confirmar);
+  // a lista completa aparece pesquisando pelo nome.
+  const achados = termo
+    ? assinaturasCache.filter(a => semAcento(a.cliente).includes(termo))
+    : pendentes;
+  if (!achados.length) {
+    $('lista-assinaturas').innerHTML = '<p class="mut">Nenhum assinante com esse nome.</p>';
+    return;
+  }
+  const rotulo = {ativo: '<span class="st-ativo">● Ativo</span>',
+                  pendente: '<span class="st-pendente">● Pagamento pendente</span>',
+                  vencido: '<span class="st-vencido">● Vencido/pausado</span>'};
+  $('lista-assinaturas').innerHTML =
+    (termo ? '' : '<p class="mut">⏳ Aguardando confirmação de pagamento:</p>') +
+    achados.map(a => {
+    const sit = situacaoAssinatura(a);
+    return `
+    <div class="linha"><span><b>${escHtml(a.cliente)}</b> — ${escHtml(a.plano)}<br>
+    <small class="mut">Barbeiro: ${escHtml(a.barbeiro)} · <b>${brl(a.preco)}/mês</b>${a.fim ? ' · válido até ' + new Date(a.fim).toLocaleDateString('pt-BR') : ''} · ${a.cortes_usados} cortes usados</small><br>
+    <small>${rotulo[sit]}</small>
+    ${sit === 'pendente' ? `<br><small>💰 Valor a conferir: <b>${brl(a.preco)}</b>${a.criado_em ? ' · assinou em ' + dataFmt(a.criado_em) : ''}<br>
+    Confira no extrato da InfinitePay (nome e valor) ou no comprovante do WhatsApp antes de confirmar.</small>` : ''}</span>
+    ${sit === 'pendente'
+      ? `<button class="btn btn-gold btn-sm" onclick="confirmarPago('${a.id}')">Conferi — confirmar pagamento</button>` : ''}
+    </div>`;
+  }).join('');
+}
+$('busca-assinante').addEventListener('input', renderAssinantes);
 async function listar() {
   const {data, error} = await db.rpc('chefe_listar', {p_token: sessao.token});
   if (error || !data.ok) return;
-  $('lista-assinaturas').innerHTML = data.assinaturas.length ? data.assinaturas.map(a => `
-    <div class="linha"><span><b>${a.cliente}</b> — ${a.plano}<br>
-    <small class="mut">Barbeiro: ${a.barbeiro} · ${a.pagamento_status === 'pago' ? 'pago ✅' : 'pagamento pendente ⏳'} · ${a.cortes_usados} cortes usados</small>
-    ${a.pagamento_status !== 'pago' ? `<br><small>💰 Valor a conferir: <b>${brl(a.preco)}</b>${a.criado_em ? ' · assinou em ' + dataFmt(a.criado_em) : ''}<br>
-    Confira no extrato da InfinitePay (nome e valor) ou no comprovante do WhatsApp antes de confirmar.</small>` : ''}</span>
-    ${a.pagamento_status !== 'pago'
-      ? `<button class="btn btn-gold btn-sm" onclick="confirmarPago('${a.id}')">Conferi — confirmar pagamento</button>` : ''}
-    </div>`).join('') : '<p class="mut">Nenhuma assinatura ainda.</p>';
+  assinaturasCache = data.assinaturas || [];
+  renderAssinantes();
   clientesCache = data.clientes || [];
   renderClientes();
 }
