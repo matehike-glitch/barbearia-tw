@@ -139,8 +139,15 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
       </div>
       <h2 id="cartao-nome"></h2>
       <img id="cartao-foto" class="foto-cliente" alt="Minha foto" style="display:none">
-      <p id="foto-area"><label class="btn btn-ghost" for="foto-input" id="foto-label" style="margin:0">📸 Adicionar minha foto (segurança)</label>
-      <input id="foto-input" type="file" accept="image/*" capture="user" style="display:none"></p>
+      <div id="foto-area">
+        <p class="mut" style="text-align:center;margin:0 0 8px">📸 Adicionar minha foto (segurança)</p>
+        <p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0">
+          <label class="btn btn-ghost" for="foto-input" style="margin:0">📷 Tirar foto</label>
+          <label class="btn btn-ghost" for="foto-galeria-input" style="margin:0">🖼️ Escolher da galeria</label>
+        </p>
+        <input id="foto-input" type="file" accept="image/*" capture="user" style="display:none">
+        <input id="foto-galeria-input" type="file" accept="image/*" style="display:none">
+      </div>
       <p class="mut" id="foto-msg" style="text-align:center"></p>
       <div id="email-box">
         <b>📧 Meu e-mail para código de acesso</b>
@@ -215,7 +222,7 @@ const brl = v => Number(v).toLocaleString('pt-BR', {style:'currency', currency:'
 
 const agoraFmt = () => new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
 const comprovanteLink = (nome, plano, valor) => waLink(
-  `Olá! Sou ${nome}. Já paguei o plano ${plano} (${brl(valor)}) da Barbearia TW em ${agoraFmt()}. Segue meu comprovante 👇`);
+  `Olá! Sou ${nome}. Já paguei o plano ${plano} (${brl(valor)}) da Barbearia TW em ${agoraFmt()}. Segue meu comprovante 👇\n\nThiago, confirma meu pagamento aqui: https://barbearia-tw.vercel.app/admin.html (Assinantes > Pendentes)`);
 const waLink = txt => {
   let d = String(config && config.whatsapp ? config.whatsapp : '5569993451539').replace(/\D/g, '');
   if (d.length <= 11) d = '55' + d;
@@ -410,7 +417,7 @@ $('btn-salvar-email').onclick = async () => {
   $('email').value = data.email;
   $('email-box').style.display = 'none';
 };
-$('foto-input').addEventListener('change', async ev => {
+const enviarFoto = async ev => {
   const arq = ev.target.files && ev.target.files[0];
   if (!arq || !cliente) return;
   $('foto-msg').textContent = 'Enviando foto…';
@@ -426,7 +433,9 @@ $('foto-input').addEventListener('change', async ev => {
     $('foto-msg').textContent = 'Não deu certo enviar a foto — tente de novo.';
   }
   ev.target.value = '';
-});
+};
+$('foto-input').addEventListener('change', enviarFoto);
+$('foto-galeria-input').addEventListener('change', enviarFoto);
 function comprimirFoto(arq) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -483,7 +492,6 @@ async function atualizarCartao() {
   $('cartao-foto').style.display = temFoto ? 'block' : 'none';
   if (temFoto) $('cartao-foto').src = data.foto;
   $('foto-area').style.display = temFoto ? 'none' : 'block';
-  $('foto-label').textContent = '📸 Adicionar minha foto (segurança)';
   if (temFoto) $('foto-msg').textContent = '';
   cliente.email = data.email || null;
   $('email-box').style.display = data.email ? 'none' : 'block';
