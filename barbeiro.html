@@ -36,6 +36,8 @@ a{color:var(--gold)}
 .cliente h3{margin:0 0 6px}
 .status-ok{color:var(--green);font-weight:800}
 .status-nao{color:var(--red);font-weight:800}
+.premio-badge{display:inline-block;background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503;border-radius:999px;padding:8px 16px;font-weight:800;margin:6px 0;animation:pular .8s ease-in-out infinite alternate}
+@keyframes pular{from{transform:translateY(0)}to{transform:translateY(-4px)}}
 </style>
 </head>
 <body>
@@ -141,6 +143,13 @@ async function carimbarCliente(clienteId, avulso) {
     resultado(false, data.erro === 'dados_incorretos'
       ? '<h3>⚠️ Dados incorretos</h3><p>Confira os dados do cliente e tente novamente.</p>'
       : `<h3>✕ NÃO PODE CORTAR</h3><p>${data.erro}</p><p class="mut">O corte/carimbo NÃO foi registrado.</p>`);
+    return;
+  }
+  if (data.premio) {
+    resultado(true, `<h3 style="font-size:26px">🎉 CORTE GRÁTIS!</h3>
+      <p><b>${data.cliente}</b> completou 10 carimbos — este corte é grátis! 🎊</p>
+      <p>Cartão limpo e reiniciado: agora tem ${data.carimbos} de 10 carimbos.<br>Resgatado por ${data.barbeiro}.</p>
+      <p class="mut">O cartão no celular do cliente já atualizou sozinho.</p>`);
     return;
   }
   resultado(true, `<h3>${data.avulso ? '✓ Corte avulso carimbado! ✂️' : '✓ PODE CORTAR — corte do plano carimbado! ✂️'}</h3>
@@ -270,10 +279,13 @@ async function buscarClientes(termo) {
   }
   box.innerHTML = data.clientes.map(c => {
     const a = c.assinatura;
+    const premio = c.carimbos >= 10
+      ? '<p><span class="premio-badge">🎉 10/10 — próximo corte grátis</span></p>' : '';
+    const btnPremio = `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">🎉 Resgatar corte grátis</button>`;
     if (!a) return `<div class="cliente">
       <h3>${esc(c.nome)}</h3>
-      <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>
-      <button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button></div>`;
+      <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>${premio}
+      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
     const cortes = a.cortes_mes == null
       ? `${a.cortes_usados} cortes usados · ilimitado`
       : `${a.cortes_usados} de ${a.cortes_mes} cortes usados · restam ${a.cortes_restantes}`;
@@ -282,13 +294,13 @@ async function buscarClientes(termo) {
       ${cortes}<br>Válido até ${validade} · ${c.carimbos} de 10 carimbos</p>`;
     if (a.pode_cortar_comigo) return `<div class="cliente verde">
       <h3>${esc(c.nome)}</h3>
-      <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}
-      <button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar corte do plano ✂️</button></div>`;
+      <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}${premio}
+      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar corte do plano ✂️</button>`}</div>`;
     return `<div class="cliente vermelho">
       <h3>${esc(c.nome)}</h3>
       <p class="status-nao">✕ Não pode cortar pelo plano</p>
-      <p>${esc(a.motivo)}</p>${info}
-      <button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button></div>`;
+      <p>${esc(a.motivo)}</p>${info}${premio}
+      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
   }).join('');
   box.querySelectorAll('[data-carimbar]').forEach(btn =>
     btn.onclick = async () => {

@@ -43,6 +43,11 @@ input,select,textarea{width:100%;padding:15px;border-radius:14px;border:1px soli
 .modal .folha{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:22px 22px 0 0;padding:22px;max-height:88vh;overflow:auto}
 .barbeiro-btn{width:100%;text-align:left;padding:16px;margin:8px 0;border-radius:14px;border:1px solid #3a3220;background:#100e0a;color:var(--txt);font-size:17px;cursor:pointer}
 .barbeiro-btn.sel{border-color:var(--gold);background:#241d0c}
+.celebracao{display:none;border:2px solid var(--gold);background:linear-gradient(135deg,#06240f,#241d0c,#06240f);background-size:200% 200%;border-radius:18px;padding:22px;margin:16px 0;text-align:center;animation:celebrar 1.6s ease-in-out infinite}
+.celebracao h3{font-size:24px;margin:6px 0;color:var(--gold)}
+.celebracao .confete{font-size:26px;letter-spacing:6px;animation:pular .8s ease-in-out infinite alternate}
+@keyframes celebrar{0%,100%{background-position:0% 50%;transform:scale(1)}50%{background-position:100% 50%;transform:scale(1.02)}}
+@keyframes pular{from{transform:translateY(0)}to{transform:translateY(-6px)}}
 footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold)}
 </style>
 </head>
@@ -74,6 +79,11 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
     <input id="whats" inputmode="tel" autocomplete="tel" placeholder="(69) 9 9999-9999">
     <p><button class="btn btn-gold" id="btn-cartao">Criar / abrir meu cartão</button></p>
     <div id="cartao" style="display:none">
+      <div class="celebracao" id="celebracao-10">
+        <div class="confete">🎉✂️🎊✂️🎉</div>
+        <h3>Parabéns! Você completou 10 carimbos</h3>
+        <p>Seu próximo corte é <b>GRÁTIS</b>! Mostre seu QR Code ao barbeiro para resgatar — ao ler, o cartão limpa e começa tudo de novo.</p>
+      </div>
       <h2 id="cartao-nome"></h2>
       <div class="stamps" id="stamps"></div>
       <p id="cartao-resumo"></p>
@@ -182,6 +192,7 @@ function mostrarDadosIncorretos() {
   $('cartao').style.display = 'block';
   $('cartao-nome').textContent = '';
   $('stamps').innerHTML = ''; $('cartao-resumo').textContent = '';
+  $('celebracao-10').style.display = 'none';
   $('assinatura-box').innerHTML = `<div class="box red">
     <h3>⚠️ Dados incorretos</h3>
     <p>Confira os dados e tente novamente, ou assine um plano agora mesmo.</p>
@@ -195,14 +206,19 @@ async function atualizarCartao() {
   if (error || !data.ok) { mostrarDadosIncorretos(); return; }
   $('cartao').style.display = 'block';
   $('cartao-nome').textContent = data.nome.toUpperCase();
-  const tipos = data.carimbo_tipos || [];
+  const todosTipos = data.carimbo_tipos || [];
+  const qtdSelos = Math.min(Math.max(data.carimbos, 0), 10);
+  const tipos = qtdSelos ? todosTipos.slice(-qtdSelos) : [];
   $('stamps').innerHTML = Array.from({length:10}, (_,i) => {
     const t = tipos[i];
     return `<div class="stamp ${t?'on':''}">${t === 'indicacao' ? '👥' : t ? '✂️' : i+1}</div>`;
   }).join('');
   const meta = config ? config.meta_carimbos : 10;
-  $('cartao-resumo').textContent =
-    `${data.carimbos} de ${meta} carimbos — faltam ${Math.max(0, meta - data.carimbos)} para ${config ? config.premio : '1 corte grátis'}.`;
+  const completou = data.carimbos >= meta;
+  $('celebracao-10').style.display = completou ? 'block' : 'none';
+  $('cartao-resumo').textContent = completou
+    ? `🎉 ${data.carimbos} de ${meta} carimbos — cartão completo! Seu próximo corte é GRÁTIS.`
+    : `${data.carimbos} de ${meta} carimbos — faltam ${meta - data.carimbos} para ${config ? config.premio : '1 corte grátis'}.`;
   const a = data.assinatura;
   if (!a) {
     $('assinatura-box').innerHTML = `<div class="box red">
