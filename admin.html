@@ -164,6 +164,16 @@ async function mostrarPainel() {
 }
 const brl = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 const dataFmt = d => d ? new Date(d).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : '';
+const escHtml = t => String(t ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iconeCarimbo = t => t === 'indicacao' ? '👥' : t === 'resgate' ? '🎉' : '✂️';
+const rotuloCarimbo = t => t === 'indicacao' ? 'indicação' : t === 'resgate' ? 'resgate corte grátis' : 'corte';
+function historicoHtml(hist) {
+  if (!hist || !hist.length) return '<br><small class="mut">Nenhum carimbo ainda.</small>';
+  return '<br><small class="mut">Últimos carimbos — quem carimbou:</small>' + hist.map(h =>
+    `<br><small>${iconeCarimbo(h.tipo)} ${dataFmt(h.criado_em)} — ${rotuloCarimbo(h.tipo)} carimbado por <b class="gold">${escHtml(h.barbeiro)}</b></small>`
+  ).join('');
+}
 async function listar() {
   const {data, error} = await db.rpc('chefe_listar', {p_token: sessao.token});
   if (error || !data.ok) return;
@@ -178,8 +188,8 @@ async function listar() {
   const agora = Date.now();
   $('lista-clientes').innerHTML = data.clientes.length ? data.clientes.map(c => {
     const sumido = c.ultimo_carimbo && (agora - new Date(c.ultimo_carimbo)) > 28*864e5;
-    return `<div class="linha"><span><b>${c.nome}</b><br>
-      <small class="mut">${c.whatsapp} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small></span></div>`;
+    return `<div class="linha"><span><b>${escHtml(c.nome)}</b><br>
+      <small class="mut">${c.whatsapp} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small>${historicoHtml(c.historico)}</span></div>`;
   }).join('') : '<p class="mut">Nenhum cliente ainda.</p>';
 }
 window.confirmarPago = async id => {

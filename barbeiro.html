@@ -260,6 +260,14 @@ $('btn-bonus').onclick = async () => {
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dataFmt = d => d ? new Date(d).toLocaleString('pt-BR',
+  {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
+const iconeCarimbo = t => t === 'indicacao' ? '👥' : t === 'resgate' ? '🎉' : '✂️';
+function historicoHtml(hist) {
+  if (!hist || !hist.length) return '';
+  return '<p class="mut" style="margin:8px 0 2px">Últimos carimbos — quem carimbou:</p>' +
+    hist.map(h => `<p style="margin:2px 0">${iconeCarimbo(h.tipo)} ${dataFmt(h.criado_em)} — carimbado por <b class="gold">${esc(h.barbeiro)}</b></p>`).join('');
+}
 let buscaTimer = null;
 $('busca').addEventListener('input', () => {
   clearTimeout(buscaTimer);
@@ -284,7 +292,7 @@ async function buscarClientes(termo) {
     const btnPremio = `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">🎉 Resgatar corte grátis</button>`;
     if (!a) return `<div class="cliente">
       <h3>${esc(c.nome)}</h3>
-      <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>${premio}
+      <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>${historicoHtml(c.historico)}${premio}
       ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
     const cortes = a.cortes_mes == null
       ? `${a.cortes_usados} cortes usados · ilimitado`
@@ -294,12 +302,12 @@ async function buscarClientes(termo) {
       ${cortes}<br>Válido até ${validade} · ${c.carimbos} de 10 carimbos</p>`;
     if (a.pode_cortar_comigo) return `<div class="cliente verde">
       <h3>${esc(c.nome)}</h3>
-      <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}${premio}
+      <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}${historicoHtml(c.historico)}${premio}
       ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar corte do plano ✂️</button>`}</div>`;
     return `<div class="cliente vermelho">
       <h3>${esc(c.nome)}</h3>
       <p class="status-nao">✕ Não pode cortar pelo plano</p>
-      <p>${esc(a.motivo)}</p>${info}${premio}
+      <p>${esc(a.motivo)}</p>${info}${historicoHtml(c.historico)}${premio}
       ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
   }).join('');
   box.querySelectorAll('[data-carimbar]').forEach(btn =>
