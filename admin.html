@@ -21,6 +21,10 @@ h1{font-size:28px}h2{margin:4px 0 12px}.gold{color:var(--gold)}.mut{color:var(--
 .btn-sm{width:auto;display:inline-block;padding:8px 16px;font-size:14px}
 label{display:block;margin:14px 0 6px;color:var(--mut)}
 input,textarea{width:100%;padding:14px;border-radius:14px;border:1px solid #3a3220;background:#0f0d09;color:var(--txt);font-size:16px}
+.foto-cliente{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);display:block;margin:8px 0}
+.codigo-box{border:2px solid var(--gold);background:#241d0c;border-radius:16px;padding:14px;margin:10px 0}
+.codigo-box .codigo{font-size:30px;font-weight:800;letter-spacing:6px;color:var(--gold)}
+.btn-wa{background:var(--green);color:#04150a}
 .linha{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid #2a2416;padding:12px 0}
 .chefe-btn{width:100%;padding:26px;border-radius:18px;border:2px solid var(--gold);background:#241d0c;color:var(--txt);font-size:24px;font-weight:800;cursor:pointer}
 a{color:var(--gold)}
@@ -166,6 +170,19 @@ async function mostrarPainel() {
 }
 const brl = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 const dataFmt = d => d ? new Date(d).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : '';
+const fotoHtml = (foto, nome) => (typeof foto === 'string' && foto.startsWith('data:image/'))
+  ? `<img class="foto-cliente" src="${foto}" alt="Foto de ${escHtml(nome)}">` : '';
+const waCliente = (whats, txt) => {
+  let d = String(whats ?? '').replace(/\D/g, '');
+  if (d.length <= 11) d = '55' + d;
+  return 'https://wa.me/' + d + '?text=' + encodeURIComponent(txt);
+};
+const codigoHtml = c => c.codigo_pendente ? `<div class="codigo-box">
+    🔒 Código de acesso: <span class="codigo">${escHtml(c.codigo_pendente)}</span><br>
+    <small class="mut">Cliente pediu para abrir o cartão num celular novo (vale 10 minutos).</small><br>
+    <a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${waCliente(c.whatsapp,
+      'Olá, ' + c.nome + '! Seu código para abrir o cartão da Barbearia TW é: ' + c.codigo_pendente)}">Enviar código no WhatsApp do cliente</a>
+  </div>` : '';
 const escHtml = t => String(t ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function historicoHtml(hist) {
@@ -204,7 +221,7 @@ function renderClientes() {
   const agora = Date.now();
   $('lista-clientes').innerHTML = achados.map(c => {
     const sumido = c.ultimo_carimbo && (agora - new Date(c.ultimo_carimbo)) > 28*864e5;
-    return `<div class="linha"><span><b>${escHtml(c.nome)}</b><br>
+    return `<div class="linha"><span><b>${escHtml(c.nome)}</b>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}<br>
       <small class="mut">${c.whatsapp} · ${c.carimbos} carimbos${c.carimbos === 9 ? ' · falta 1! 🎁' : ''}${sumido ? ' · sumido há 4+ semanas' : ''}</small>${historicoHtml(c.historico)}</span></div>`;
   }).join('');
 }

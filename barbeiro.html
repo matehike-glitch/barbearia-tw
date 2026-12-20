@@ -36,6 +36,9 @@ a{color:var(--gold)}
 .cliente h3{margin:0 0 6px}
 .status-ok{color:var(--green);font-weight:800}
 .status-nao{color:var(--red);font-weight:800}
+.foto-cliente{width:130px;height:130px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);display:block;margin:10px auto}
+.codigo-box{border:2px solid var(--gold);background:#241d0c;border-radius:16px;padding:16px;margin:12px 0;text-align:center}
+.codigo-box .codigo{font-size:36px;font-weight:800;letter-spacing:8px;color:var(--gold)}
 .premio-badge{display:inline-block;background:linear-gradient(180deg,#f6dc8a,var(--gold2));color:#1c1503;border-radius:999px;padding:8px 16px;font-weight:800;margin:6px 0;animation:pular .8s ease-in-out infinite alternate}
 @keyframes pular{from{transform:translateY(0)}to{transform:translateY(-4px)}}
 </style>
@@ -146,13 +149,13 @@ async function carimbarCliente(clienteId, avulso) {
     return;
   }
   if (data.premio) {
-    resultado(true, `<h3 style="font-size:26px">🎉 CORTE GRÁTIS!</h3>
+    resultado(true, fotoHtml(data.foto, data.cliente) + `<h3 style="font-size:26px">🎉 CORTE GRÁTIS!</h3>
       <p><b>${data.cliente}</b> completou 10 carimbos — este corte é grátis! 🎊</p>
       <p>Cartão limpo e reiniciado: agora tem ${data.carimbos} de 10 carimbos.<br>Resgatado por ${data.barbeiro}.</p>
       <p class="mut">O cartão no celular do cliente já atualizou sozinho.</p>`);
     return;
   }
-  resultado(true, `<h3>${data.avulso ? '✓ Corte avulso carimbado! ✂️' : '✓ PODE CORTAR — corte do plano carimbado! ✂️'}</h3>
+  resultado(true, fotoHtml(data.foto, data.cliente) + `<h3>${data.avulso ? '✓ Corte avulso carimbado! ✂️' : '✓ PODE CORTAR — corte do plano carimbado! ✂️'}</h3>
     <p><b>${data.cliente}</b> agora tem ${data.carimbos} de 10 carimbos.<br>Carimbado por ${data.barbeiro}.</p>
     <p class="mut">O cartão no celular do cliente já atualizou sozinho.</p>`);
 }
@@ -255,11 +258,27 @@ $('btn-bonus').onclick = async () => {
   if (error || !data.ok) {
     resultado(false, '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp de quem indicou.</p>'); return;
   }
-  resultado(true, `<h3>👥 Bônus de indicação carimbado!</h3><p>Para <b>${data.cliente}</b>.</p>`);
+  resultado(true, fotoHtml(data.foto, data.cliente) + `<h3>👥 Bônus de indicação carimbado!</h3><p>Para <b>${data.cliente}</b>.</p>`);
 };
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fotoHtml = (foto, nome) => (typeof foto === 'string' && foto.startsWith('data:image/'))
+  ? `<img class="foto-cliente" src="${foto}" alt="Foto de ${esc(nome)}">
+     <p class="mut" style="text-align:center">Confira se é a pessoa da foto 👀</p>`
+  : '<p class="mut" style="text-align:center">📸 Cliente ainda sem foto de segurança.</p>';
+const waCliente = (whats, txt) => {
+  let d = String(whats ?? '').replace(/\D/g, '');
+  if (d.length <= 11) d = '55' + d;
+  return 'https://wa.me/' + d + '?text=' + encodeURIComponent(txt);
+};
+const codigoHtml = c => c.codigo_pendente ? `<div class="codigo-box">
+    <p>🔒 Código de acesso de <b>${esc(c.nome)}</b>:</p>
+    <div class="codigo">${esc(c.codigo_pendente)}</div>
+    <p class="mut">Ele pediu para abrir o cartão num celular novo. Mande o código no WhatsApp dele (vale 10 minutos).</p>
+    <a class="btn btn-wa" target="_blank" rel="noopener" href="${waCliente(c.whatsapp,
+      'Olá, ' + c.nome + '! Seu código para abrir o cartão da Barbearia TW é: ' + c.codigo_pendente)}">Enviar código no WhatsApp do cliente</a>
+  </div>` : '';
 const dataFmt = d => d ? new Date(d).toLocaleString('pt-BR',
   {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
 const iconeCarimbo = t => t === 'indicacao' ? '👥' : t === 'resgate' ? '🎉' : '✂️';
@@ -291,7 +310,7 @@ async function buscarClientes(termo) {
       ? '<p><span class="premio-badge">🎉 10/10 — próximo corte grátis</span></p>' : '';
     const btnPremio = `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">🎉 Resgatar corte grátis</button>`;
     if (!a) return `<div class="cliente">
-      <h3>${esc(c.nome)}</h3>
+      <h3>${esc(c.nome)}</h3>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}
       <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>${historicoHtml(c.historico)}${premio}
       ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
     const cortes = a.cortes_mes == null
@@ -301,11 +320,11 @@ async function buscarClientes(termo) {
     const info = `<p>Plano <b>${esc(a.plano)}</b> · Barbeiro: <b>${esc(a.barbeiro)}</b><br>
       ${cortes}<br>Válido até ${validade} · ${c.carimbos} de 10 carimbos</p>`;
     if (a.pode_cortar_comigo) return `<div class="cliente verde">
-      <h3>${esc(c.nome)}</h3>
+      <h3>${esc(c.nome)}</h3>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}
       <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}${historicoHtml(c.historico)}${premio}
       ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar corte do plano ✂️</button>`}</div>`;
     return `<div class="cliente vermelho">
-      <h3>${esc(c.nome)}</h3>
+      <h3>${esc(c.nome)}</h3>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}
       <p class="status-nao">✕ Não pode cortar pelo plano</p>
       <p>${esc(a.motivo)}</p>${info}${historicoHtml(c.historico)}${premio}
       ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;

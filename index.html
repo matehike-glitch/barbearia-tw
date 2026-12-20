@@ -43,6 +43,9 @@ input,select,textarea{width:100%;padding:15px;border-radius:14px;border:1px soli
 .modal .folha{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:22px 22px 0 0;padding:22px;max-height:88vh;overflow:auto}
 .barbeiro-btn{width:100%;text-align:left;padding:16px;margin:8px 0;border-radius:14px;border:1px solid #3a3220;background:#100e0a;color:var(--txt);font-size:17px;cursor:pointer}
 .barbeiro-btn.sel{border-color:var(--gold);background:#241d0c}
+.foto-cliente{width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);display:block;margin:10px auto}
+#codigo-box{display:none;border:2px solid var(--gold);background:#241d0c;border-radius:18px;padding:20px;margin:16px 0}
+#codigo-input{text-align:center;font-size:30px;letter-spacing:10px;font-weight:800}
 .celebracao{display:none;border:2px solid var(--gold);background:linear-gradient(135deg,#06240f,#241d0c,#06240f);background-size:200% 200%;border-radius:18px;padding:22px;margin:16px 0;text-align:center;animation:celebrar 1.6s ease-in-out infinite}
 .celebracao h3{font-size:24px;margin:6px 0;color:var(--gold)}
 .celebracao .confete{font-size:26px;letter-spacing:6px;animation:pular .8s ease-in-out infinite alternate}
@@ -78,6 +81,15 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
     <label for="whats">Seu WhatsApp (com DDD)</label>
     <input id="whats" inputmode="tel" autocomplete="tel" placeholder="(69) 9 9999-9999">
     <p><button class="btn btn-gold" id="btn-cartao">Criar / abrir meu cartão</button></p>
+    <div id="codigo-box">
+      <h3>🔒 Por segurança, confirme que é você</h3>
+      <p>Este celular ainda não é reconhecido. Peça o <b>código de 6 dígitos</b> no WhatsApp da barbearia — o barbeiro manda para o seu número — e digite aqui. Só precisa uma vez neste celular.</p>
+      <p><a class="btn btn-wa" id="pedir-codigo-wa" target="_blank" rel="noopener">Pedir o código no WhatsApp</a></p>
+      <label for="codigo-input">Código recebido</label>
+      <input id="codigo-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+      <p><button class="btn btn-gold" id="btn-confirmar-codigo">Confirmar código</button></p>
+      <p class="mut" id="codigo-msg"></p>
+    </div>
     <div id="cartao" style="display:none">
       <div class="celebracao" id="celebracao-10">
         <div class="confete">🎉✂️🎊✂️🎉</div>
@@ -85,6 +97,10 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
         <p>Seu próximo corte é <b>GRÁTIS</b>! Mostre seu QR Code ao barbeiro para resgatar — ao ler, o cartão limpa e começa tudo de novo.</p>
       </div>
       <h2 id="cartao-nome"></h2>
+      <img id="cartao-foto" class="foto-cliente" alt="Minha foto" style="display:none">
+      <p><label class="btn btn-ghost" for="foto-input" id="foto-label" style="margin:0">📸 Adicionar minha foto (segurança)</label>
+      <input id="foto-input" type="file" accept="image/*" capture="user" style="display:none"></p>
+      <p class="mut" id="foto-msg" style="text-align:center"></p>
       <div class="stamps" id="stamps"></div>
       <p id="cartao-resumo"></p>
       <div id="assinatura-box"></div>
@@ -135,6 +151,15 @@ const $ = id => document.getElementById(id);
 const cfgOk = window.TW_CONFIG && !TW_CONFIG.SUPABASE_URL.includes('COLE_AQUI');
 const db = cfgOk ? supabase.createClient(TW_CONFIG.SUPABASE_URL, TW_CONFIG.SUPABASE_ANON_KEY) : null;
 let config = null, planos = [], barbeiros = [], cliente = null, planoEscolhido = null, barbeiroEscolhido = null;
+let pendenteCodigo = null; // {nome, whatsapp} aguardando código
+const digitos = v => String(v ?? '').replace(/\D/g, '');
+const dispositivos = () => JSON.parse(localStorage.getItem('tw_dispositivos') || '{}');
+const tokenDispositivo = whats => dispositivos()[digitos(whats).slice(-11)] || null;
+function salvarDispositivo(whats, token) {
+  if (!token) return;
+  const d = dispositivos(); d[digitos(whats).slice(-11)] = token;
+  localStorage.setItem('tw_dispositivos', JSON.stringify(d));
+}
 const indicacaoDe = new URLSearchParams(location.search).get('indicacao');
 const brl = v => Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 
@@ -179,18 +204,104 @@ async function abrirCartao(salvo) {
   const whats = salvo ? salvo.whatsapp : $('whats').value.trim();
   if (!nome || !whats) { alert('Preencha nome e WhatsApp.'); return; }
   const {data, error} = await db.rpc('cadastrar_cliente',
-    {p_nome:nome, p_whats:whats, p_indicacao:indicacaoDe});
+    {p_nome:nome, p_whats:whats, p_indicacao:indicacaoDe,
+     p_dispositivo:tokenDispositivo(whats)});
+  if (!error && data && data.erro === 'codigo_necessario') {
+    mostrarCodigo(nome, whats); return;
+  }
   if (error || !data.ok) {
     mostrarDadosIncorretos(); return;
   }
+  salvarDispositivo(whats, data.dispositivo_token);
   cliente = {id:data.cliente_id, nome, whatsapp:whats, codigo:data.codigo_indicacao};
   localStorage.setItem('tw_cliente', JSON.stringify(cliente));
   await atualizarCartao();
 }
 
+async function mostrarCodigo(nome, whats) {
+  if (pendenteCodigo && pendenteCodigo.whatsapp === whats &&
+      $('codigo-box').style.display === 'block') return;
+  pendenteCodigo = {nome, whatsapp: whats};
+  $('cartao').style.display = 'none';
+  $('codigo-box').style.display = 'block';
+  $('codigo-msg').textContent = '';
+  $('pedir-codigo-wa').href = waLink(
+    `Olá! Sou ${nome}, preciso do código para abrir meu cartão da Barbearia TW.`);
+  // Gera o código no sistema: o barbeiro vê na busca dele e te manda.
+  await db.rpc('solicitar_codigo', {p_nome:nome, p_whats:whats});
+  document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
+}
+$('pedir-codigo-wa').addEventListener('click', () => {
+  if (pendenteCodigo)
+    db.rpc('solicitar_codigo', {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp});
+});
+$('btn-confirmar-codigo').onclick = async () => {
+  if (!pendenteCodigo) return;
+  const codigo = digitos($('codigo-input').value);
+  if (codigo.length !== 6) { $('codigo-msg').textContent = 'Digite o código de 6 dígitos.'; return; }
+  const {data, error} = await db.rpc('confirmar_codigo',
+    {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp, p_codigo:codigo});
+  if (error || !data.ok) {
+    $('codigo-msg').textContent = data && data.erro === 'codigo_expirado'
+      ? 'O código venceu (vale 10 minutos). Peça outro no WhatsApp.'
+      : 'Código incorreto — confira e tente de novo.';
+    return;
+  }
+  salvarDispositivo(pendenteCodigo.whatsapp, data.dispositivo_token);
+  cliente = {id:data.cliente_id, nome:pendenteCodigo.nome,
+             whatsapp:pendenteCodigo.whatsapp, codigo:data.codigo_indicacao};
+  localStorage.setItem('tw_cliente', JSON.stringify(cliente));
+  $('nome').value = cliente.nome; $('whats').value = cliente.whatsapp;
+  $('codigo-box').style.display = 'none';
+  pendenteCodigo = null;
+  await atualizarCartao();
+};
+
+$('foto-input').addEventListener('change', async ev => {
+  const arq = ev.target.files && ev.target.files[0];
+  if (!arq || !cliente) return;
+  $('foto-msg').textContent = 'Enviando foto…';
+  try {
+    const foto = await comprimirFoto(arq);
+    const {data, error} = await db.rpc('salvar_foto',
+      {p_cliente:cliente.id, p_nome:cliente.nome, p_whats:cliente.whatsapp,
+       p_foto:foto, p_dispositivo:tokenDispositivo(cliente.whatsapp)});
+    if (error || !data.ok) throw new Error('salvar');
+    $('foto-msg').textContent = 'Foto salva! O barbeiro confere seu rosto ao carimbar. ✅';
+    await atualizarCartao();
+  } catch(e) {
+    $('foto-msg').textContent = 'Não deu certo enviar a foto — tente de novo.';
+  }
+  ev.target.value = '';
+});
+function comprimirFoto(arq) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(img.src);
+      let lado = 400, qualidade = 0.72, url = '';
+      for (let i = 0; i < 8; i++) {
+        const escala = Math.min(1, lado / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * escala);
+        cv.height = Math.round(img.height * escala);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        url = cv.toDataURL('image/jpeg', qualidade);
+        if (url.length <= 60000) break;
+        if (qualidade > 0.45) qualidade -= 0.12; else lado = Math.round(lado * 0.75);
+      }
+      resolve(url);
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(arq);
+  });
+}
+
 function mostrarDadosIncorretos() {
   $('cartao').style.display = 'block';
   $('cartao-nome').textContent = '';
+  $('cartao-foto').style.display = 'none';
+  $('codigo-box').style.display = 'none';
   $('stamps').innerHTML = ''; $('cartao-resumo').textContent = '';
   $('celebracao-10').style.display = 'none';
   $('assinatura-box').innerHTML = `<div class="box red">
@@ -202,10 +313,20 @@ function mostrarDadosIncorretos() {
 
 async function atualizarCartao() {
   const {data, error} = await db.rpc('meu_cartao',
-    {p_cliente:cliente.id, p_nome:cliente.nome, p_whats:cliente.whatsapp});
+    {p_cliente:cliente.id, p_nome:cliente.nome, p_whats:cliente.whatsapp,
+     p_dispositivo:tokenDispositivo(cliente.whatsapp)});
+  if (!error && data && data.erro === 'codigo_necessario') {
+    mostrarCodigo(cliente.nome, cliente.whatsapp); return;
+  }
   if (error || !data.ok) { mostrarDadosIncorretos(); return; }
+  $('codigo-box').style.display = 'none';
   $('cartao').style.display = 'block';
   $('cartao-nome').textContent = data.nome.toUpperCase();
+  const temFoto = typeof data.foto === 'string' && data.foto.startsWith('data:image/');
+  $('cartao-foto').style.display = temFoto ? 'block' : 'none';
+  if (temFoto) $('cartao-foto').src = data.foto;
+  $('foto-label').textContent = temFoto
+    ? '📸 Trocar minha foto' : '📸 Adicionar minha foto (segurança)';
   const todosTipos = data.carimbo_tipos || [];
   const qtdSelos = Math.min(Math.max(data.carimbos, 0), 10);
   const tipos = qtdSelos ? todosTipos.slice(-qtdSelos) : [];
@@ -277,8 +398,14 @@ $('fechar-modal').onclick = () => $('modal-assinar').style.display = 'none';
 $('confirmar-assinatura').onclick = async () => {
   if (!barbeiroEscolhido) { $('modal-msg').textContent = 'Escolha o barbeiro.'; return; }
   const {data, error} = await db.rpc('assinar', {p_cliente:cliente.id, p_nome:cliente.nome,
-    p_whats:cliente.whatsapp, p_plano:planoEscolhido.id, p_barbeiro:barbeiroEscolhido});
-  if (error || !data.ok) { $('modal-msg').textContent = 'Dados incorretos — confira nome e WhatsApp.'; return; }
+    p_whats:cliente.whatsapp, p_plano:planoEscolhido.id, p_barbeiro:barbeiroEscolhido,
+    p_dispositivo:tokenDispositivo(cliente.whatsapp)});
+  if (error || !data.ok) {
+    $('modal-msg').textContent = data && data.erro === 'codigo_necessario'
+      ? '🔒 Confirme o código de segurança no seu cartão antes de assinar.'
+      : 'Dados incorretos — confira nome e WhatsApp.';
+    return;
+  }
   const linkPagamento = data.pagamento_link || planoEscolhido.pagamento_link || '';
   $('modal-msg').innerHTML = (linkPagamento
     ? `Assinatura criada! <a class="gold" href="${linkPagamento.replace(/"/g,'&quot;')}" target="_blank" rel="noopener">Pagar na InfinitePay</a> e depois envie o comprovante: seu cartão libera após o barbeiro conferir o comprovante/extrato e confirmar.`
