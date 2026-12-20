@@ -62,19 +62,14 @@ a{color:var(--gold)}
   <section id="tela-modo" style="display:none">
     <div class="card">
       <p>Logado como <b class="gold" id="logado-nome"></b> <span class="mut">(sessão de 12 horas)</span></p>
+      <button class="btn btn-ghost" id="btn-bonus-topo">Bônus indicação 👥 (serviço avulso)</button>
+      <p class="mut" id="bonus-dica" style="display:none">👥 Busque quem indicou e toque em “Bônus indicação 👥” no cartão dele.</p>
       <label for="busca">🔍 Buscar cliente pelo nome</label>
       <input id="busca" type="search" placeholder="Digite o nome do cliente…" autocomplete="off">
       <div id="busca-resultados"></div>
       <button class="btn btn-gold" id="btn-camera">📷 Ler QR Code do cliente</button>
       <div id="reader"></div>
       <p class="mut" id="qr-dica">Aponte para o QR do cliente, a uns 20 cm, com boa luz. Toque na tela para focar.</p>
-      <button class="btn btn-ghost" id="btn-manual-codigo">⌨️ Digitar código manualmente</button>
-      <label for="manual-nome">Ou carimbo manual — nome do cliente</label>
-      <input id="manual-nome" placeholder="Nome completo">
-      <label for="manual-whats">WhatsApp do cliente</label>
-      <input id="manual-whats" inputmode="tel" placeholder="(69) 9 9999-9999">
-      <button class="btn btn-gold" id="btn-manual">Carimbar ✂️</button>
-      <button class="btn btn-ghost" id="btn-bonus">Bônus indicação 👥 (serviço avulso)</button>
       <div class="box" id="resultado"></div>
       <button class="btn btn-ghost" id="btn-bloquear">Bloquear / trocar de barbeiro</button>
       <p class="mut"><a href="index.html">← Voltar ao app do cliente</a> · <a href="admin.html">Painel do chefe</a></p>
@@ -197,10 +192,6 @@ $('reader').addEventListener('click', async ev => {
     try { await videoTrack.applyConstraints({advanced: [{focusMode: 'continuous'}]}); } catch(e) {}
   }, 700);
 });
-$('btn-manual-codigo').onclick = () => {
-  $('manual-nome').scrollIntoView({behavior: 'smooth', block: 'center'});
-  $('manual-nome').focus();
-};
 $('btn-camera').onclick = async () => {
   if (scanner) { await fecharScanner(); return; }
   const aoLer = async texto => { await fecharScanner(); carimbarCliente(texto.trim()); };
@@ -233,33 +224,23 @@ $('btn-camera').onclick = async () => {
       return;
     } catch(e) { scanner = null; $('reader').innerHTML = ''; }
   }
-  resultado(false, '<h3>Câmera não abriu</h3><p>Permita o uso da câmera ou use a busca 🔍 / o carimbo manual.</p>');
+  resultado(false, '<h3>Câmera não abriu</h3><p>Permita o uso da câmera ou use a busca 🔍.</p>');
 };
-async function carimbarManual(avulso) {
-  const nome = $('manual-nome').value.trim();
-  const digitos = v => String(v ?? '').replace(/\D/g, '');
-  const whatsDigitado = digitos($('manual-whats').value).slice(-11);
-  const dadosIncorretos = () =>
-    resultado(false, '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp do cliente e tente novamente.</p>');
-  if (nome.length < 2 || whatsDigitado.length < 10) { dadosIncorretos(); return; }
-  const {data, error} = await db.rpc('buscar_clientes',
-    {p_token: sessao.token, p_termo: nome});
-  if (error) { resultado(false, '<h3>Erro</h3><p>' + error.message + '</p>'); return; }
-  if (!data.ok) { resultado(false, '<h3>Erro</h3><p>' + data.erro + '</p>'); return; }
-  const cliente = (data.clientes || []).find(c =>
-    digitos(c.whatsapp).slice(-11) === whatsDigitado);
-  if (!cliente) { dadosIncorretos(); return; }
-  return carimbarCliente(cliente.cliente_id, !!avulso);
-}
-$('btn-manual').onclick = () => carimbarManual(false);
-$('btn-bonus').onclick = async () => {
+$('btn-bonus-topo').onclick = () => {
+  $('bonus-dica').style.display = 'block';
+  $('busca').scrollIntoView({behavior: 'smooth', block: 'center'});
+  $('busca').focus();
+};
+async function bonusIndicacao(c) {
+  if (!confirm('Dar bônus de indicação 👥 para ' + c.nome + '?')) return;
   const {data, error} = await db.rpc('bonus_indicacao_manual',
-    {p_token: sessao.token, p_nome: $('manual-nome').value, p_whats: $('manual-whats').value});
+    {p_token: sessao.token, p_nome: c.nome, p_whats: c.whatsapp});
   if (error || !data.ok) {
-    resultado(false, '<h3>⚠️ Dados incorretos</h3><p>Confira nome e WhatsApp de quem indicou.</p>'); return;
+    resultado(false, '<h3>⚠️ Não deu para carimbar o bônus</h3><p>Tente de novo.</p>'); return;
   }
   resultado(true, fotoHtml(data.foto, data.cliente) + `<h3>👥 Bônus de indicação carimbado!</h3><p>Para <b>${data.cliente}</b>.</p>`);
-};
+  buscarClientes($('busca').value.trim());
+}
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -333,7 +314,8 @@ async function buscarClientes(termo) {
     if (!a) return `<div class="cliente">
       <h3>${esc(c.nome)}</h3>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}
       <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>${historicoHtml(c.historico)}${premio}
-      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
+      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}
+      <button class="btn btn-ghost" data-bonus="${c.cliente_id}">Bônus indicação 👥</button></div>`;
     const cortes = a.cortes_mes == null
       ? `${a.cortes_usados} cortes usados · ilimitado`
       : `${a.cortes_usados} de ${a.cortes_mes} cortes usados · restam ${a.cortes_restantes}`;
@@ -343,13 +325,18 @@ async function buscarClientes(termo) {
     if (a.pode_cortar_comigo) return `<div class="cliente verde">
       <h3>${esc(c.nome)}</h3>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}
       <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}${historicoHtml(c.historico)}${premio}
-      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar corte do plano ✂️</button>`}</div>`;
+      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar corte do plano ✂️</button>`}
+      <button class="btn btn-ghost" data-bonus="${c.cliente_id}">Bônus indicação 👥</button></div>`;
     return `<div class="cliente vermelho">
       <h3>${esc(c.nome)}</h3>${fotoHtml(c.foto, c.nome)}${codigoHtml(c)}
       <p class="status-nao">✕ Não pode cortar pelo plano</p>
       <p>${esc(a.motivo)}</p>${info}${historicoHtml(c.historico)}${premio}
-      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}</div>`;
+      ${c.carimbos >= 10 ? btnPremio : `<button class="btn btn-gold" data-carimbar="${c.cliente_id}" data-avulso="1">Carimbar corte avulso ✂️</button>`}
+      <button class="btn btn-ghost" data-bonus="${c.cliente_id}">Bônus indicação 👥</button></div>`;
   }).join('');
+  box.querySelectorAll('[data-bonus]').forEach(btn =>
+    btn.onclick = () => bonusIndicacao(
+      clientesBusca.find(x => x.cliente_id === btn.dataset.bonus)));
   box.querySelectorAll('[data-gerar-codigo]').forEach(btn =>
     btn.onclick = () => gerarCodigo(btn));
   box.querySelectorAll('[data-carimbar]').forEach(btn =>
