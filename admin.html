@@ -54,11 +54,15 @@ a{color:var(--gold)}
 <body>
 <div class="wrap">
   <h1>👑 Painel do <span class="gold">chefe</span></h1>
-    <button class="btn btn-ghost" id="btn-instalar" type="button" style="margin-top:12px">📲 Adicionar à tela inicial</button>
+    <a class="btn btn-ghost" id="btn-instalar" href="#" style="margin-top:12px;display:inline-block;text-decoration:none">📲 Adicionar à tela inicial</a>
     <div id="instalar-dica" style="display:none;border:2px solid var(--gold);background:#241d0c;border-radius:16px;padding:16px;margin:12px 0;line-height:1.6">📲 <b>Para virar app no seu celular:</b><br>
       <b>iPhone:</b> toque em <b>Compartilhar ⬆️</b> (embaixo, no Safari) &gt; <b>Adicionar à Tela de Início</b> &gt; <b>Adicionar</b>.<br>
       <b>Android:</b> toque nos <b>três pontinhos ⋮</b> do Chrome &gt; <b>Adicionar à tela inicial / Instalar app</b>.<br>
-      <span class="mut">Se abriu pelo Instagram ou WhatsApp, toque em “Abrir no Safari para adicionar” e adicione por lá.</span></div>
+      <span class="mut">Se abriu pelo Instagram ou WhatsApp, toque em “Abrir no Safari para adicionar” e adicione por lá.</span><br>
+      <b>Não abriu?</b> Copie o link e cole no Safari:<br>
+      <input id="instalar-link" readonly style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--gold);background:#111;color:#fff;margin:8px 0" onclick="this.select()">
+      <button class="btn btn-gold btn-sm" id="btn-copiar-link" type="button">📋 Copiar link</button>
+      <span id="copiar-ok" class="mut"></span></div>
 
   <section class="card" id="tela-login">
     <a class="btn btn-ghost" href="index.html">← Voltar para a página inicial</a>
@@ -604,9 +608,23 @@ carregar();
   var ehSafari = /Safari/.test(ua) && /Version\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
   var abrirNoSafari = ehIOS && (navegadorInterno || !ehSafari);
   var linkSafari = 'x-safari-https://' + location.host + location.pathname;
-  if (abrirNoSafari) btn.textContent = '🧭 Abrir no Safari para adicionar';
-  btn.addEventListener('click', async function () {
-    if (abrirNoSafari) { location.href = linkSafari; return; }
+  var linkPublico = 'https://' + location.host + location.pathname;
+  var campoLink = document.getElementById('instalar-link');
+  if (campoLink) campoLink.value = linkPublico;
+  var btnCopiar = document.getElementById('btn-copiar-link');
+  if (btnCopiar) btnCopiar.addEventListener('click', async function () {
+    var ok = document.getElementById('copiar-ok');
+    try { await navigator.clipboard.writeText(linkPublico); if (ok) ok.textContent = ' ✅ Copiado! Cole no Safari.'; }
+    catch (e) { if (campoLink) { campoLink.focus(); campoLink.select(); } if (ok) ok.textContent = ' Selecione e copie o link acima.'; }
+  });
+  if (abrirNoSafari) {
+    btn.textContent = '🧭 Abrir no Safari para adicionar';
+    btn.href = linkSafari;
+    dica.style.display = 'block';
+  }
+  btn.addEventListener('click', async function (ev) {
+    if (abrirNoSafari) { dica.style.display = 'block'; return; } // link real, sem preventDefault
+    ev.preventDefault();
     var evento = window.__twPrompt;
     if (evento) { // Android/Chrome: abre a caixinha oficial de instalar
       window.__twPrompt = null;
