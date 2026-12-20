@@ -46,6 +46,7 @@ input,select,textarea{width:100%;padding:15px;border-radius:14px;border:1px soli
 .foto-cliente{width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);display:block;margin:10px auto}
 #codigo-box{display:none;border:2px solid var(--gold);background:#241d0c;border-radius:18px;padding:20px;margin:16px 0}
 #codigo-input{text-align:center;font-size:30px;letter-spacing:10px;font-weight:800}
+#email-box{border:1px solid #3a3220;border-radius:18px;padding:16px;margin:16px 0}
 .celebracao{display:none;border:2px solid var(--gold);background:linear-gradient(135deg,#06240f,#241d0c,#06240f);background-size:200% 200%;border-radius:18px;padding:22px;margin:16px 0;text-align:center;animation:celebrar 1.6s ease-in-out infinite}
 .celebracao h3{font-size:24px;margin:6px 0;color:var(--gold)}
 .celebracao .confete{font-size:26px;letter-spacing:6px;animation:pular .8s ease-in-out infinite alternate}
@@ -80,11 +81,20 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
     <input id="nome" autocomplete="name" placeholder="Nome completo">
     <label for="whats">Seu WhatsApp (com DDD)</label>
     <input id="whats" inputmode="tel" autocomplete="tel" placeholder="(69) 9 9999-9999">
+    <label for="email">Seu e-mail (para receber o código de acesso)</label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="voce@email.com">
     <p><button class="btn btn-gold" id="btn-cartao">Criar / abrir meu cartão</button></p>
     <div id="codigo-box">
       <h3>🔒 Por segurança, confirme que é você</h3>
-      <p>Este celular ainda não é reconhecido. Peça o <b>código de 6 dígitos</b> no WhatsApp da barbearia — o barbeiro manda para o seu número — e digite aqui. Só precisa uma vez neste celular.</p>
-      <p><a class="btn btn-wa" id="pedir-codigo-wa" target="_blank" rel="noopener">Pedir o código no WhatsApp</a></p>
+      <div id="codigo-email-area" style="display:none">
+        <p>Este celular ainda não é reconhecido. Toque no botão que mandamos um <b>código de 6 dígitos direto para o seu e-mail</b> <b id="codigo-email-mascarado"></b>. Só precisa uma vez neste celular.</p>
+        <p><button class="btn btn-gold" id="btn-enviar-codigo-email">📧 Enviar código para meu e-mail</button></p>
+      </div>
+      <div id="codigo-barbeiro-area">
+        <p id="codigo-barbeiro-texto">Peça o <b>código de 6 dígitos</b> ao barbeiro no WhatsApp — ele manda para o seu número. Só precisa uma vez neste celular.</p>
+        <p><a class="btn btn-wa" id="pedir-codigo-wa" target="_blank" rel="noopener">Pedir o código ao barbeiro no WhatsApp</a></p>
+      </div>
+      <p id="codigo-sem-email" style="display:none"><button class="btn btn-ghost" id="btn-sem-acesso-email">Não tenho acesso ao e-mail — pedir ao barbeiro</button></p>
       <label for="codigo-input">Código recebido</label>
       <input id="codigo-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
       <p><button class="btn btn-gold" id="btn-confirmar-codigo">Confirmar código</button></p>
@@ -101,6 +111,13 @@ footer{text-align:center;color:var(--mut);padding:24px}footer a{color:var(--gold
       <p><label class="btn btn-ghost" for="foto-input" id="foto-label" style="margin:0">📸 Adicionar minha foto (segurança)</label>
       <input id="foto-input" type="file" accept="image/*" capture="user" style="display:none"></p>
       <p class="mut" id="foto-msg" style="text-align:center"></p>
+      <div id="email-box">
+        <b>📧 Meu e-mail para código de acesso</b>
+        <p class="mut" id="email-dica" style="margin:6px 0">É para ele que vai o código automático quando você abrir o cartão em outro celular.</p>
+        <input id="email-cartao" type="email" inputmode="email" autocomplete="email" placeholder="voce@email.com">
+        <p><button class="btn btn-ghost" id="btn-salvar-email">Salvar e-mail</button></p>
+        <p class="mut" id="email-msg" style="text-align:center"></p>
+      </div>
       <div class="stamps" id="stamps"></div>
       <p id="cartao-resumo"></p>
       <div id="assinatura-box"></div>
@@ -151,7 +168,8 @@ const $ = id => document.getElementById(id);
 const cfgOk = window.TW_CONFIG && !TW_CONFIG.SUPABASE_URL.includes('COLE_AQUI');
 const db = cfgOk ? supabase.createClient(TW_CONFIG.SUPABASE_URL, TW_CONFIG.SUPABASE_ANON_KEY) : null;
 let config = null, planos = [], barbeiros = [], cliente = null, planoEscolhido = null, barbeiroEscolhido = null;
-let pendenteCodigo = null; // {nome, whatsapp} aguardando código
+let pendenteCodigo = null; // {nome, whatsapp, email, temEmail} aguardando código
+let modoCodigo = 'barbeiro'; // 'email' (automático) ou 'barbeiro' (reserva)
 const digitos = v => String(v ?? '').replace(/\D/g, '');
 const dispositivos = () => JSON.parse(localStorage.getItem('tw_dispositivos') || '{}');
 const tokenDispositivo = whats => dispositivos()[digitos(whats).slice(-11)] || null;
@@ -161,6 +179,7 @@ function salvarDispositivo(whats, token) {
   localStorage.setItem('tw_dispositivos', JSON.stringify(d));
 }
 const indicacaoDe = new URLSearchParams(location.search).get('indicacao');
+const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
 const brl = v => Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 
 const agoraFmt = () => new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
@@ -196,49 +215,106 @@ async function carregar() {
       <button class="btn btn-gold" onclick="abrirAssinatura('${pl.id}')">Assinar</button>
     </div>`).join('');
   const salvo = JSON.parse(localStorage.getItem('tw_cliente') || 'null');
-  if (salvo) { $('nome').value = salvo.nome; $('whats').value = salvo.whatsapp; abrirCartao(salvo); }
+  if (salvo) { $('nome').value = salvo.nome; $('whats').value = salvo.whatsapp;
+    if (salvo.email) $('email').value = salvo.email; abrirCartao(salvo); }
 }
 
 async function abrirCartao(salvo) {
   const nome = salvo ? salvo.nome : $('nome').value.trim();
   const whats = salvo ? salvo.whatsapp : $('whats').value.trim();
   if (!nome || !whats) { alert('Preencha nome e WhatsApp.'); return; }
+  const email = (salvo && salvo.email) || $('email').value.trim();
+  if (email && !emailOk(email)) {
+    alert('Confira o e-mail: parece incompleto.'); $('email').focus(); return;
+  }
   const {data, error} = await db.rpc('cadastrar_cliente',
     {p_nome:nome, p_whats:whats, p_indicacao:indicacaoDe,
-     p_dispositivo:tokenDispositivo(whats)});
+     p_dispositivo:tokenDispositivo(whats), p_email:email || null});
   if (!error && data && data.erro === 'codigo_necessario') {
-    mostrarCodigo(nome, whats); return;
+    mostrarCodigo(nome, whats, data); return;
+  }
+  if (!error && data && (data.erro === 'email_necessario' || data.erro === 'email_invalido')) {
+    alert(data.erro === 'email_necessario'
+      ? 'Para criar seu cartão, preencha seu e-mail: é para ele que vai o código de acesso.'
+      : 'Confira o e-mail: parece incompleto.');
+    $('email').focus(); return;
   }
   if (error || !data.ok) {
     mostrarDadosIncorretos(); return;
   }
   salvarDispositivo(whats, data.dispositivo_token);
-  cliente = {id:data.cliente_id, nome, whatsapp:whats, codigo:data.codigo_indicacao};
+  cliente = {id:data.cliente_id, nome, whatsapp:whats, codigo:data.codigo_indicacao, email:data.email || email || null};
   localStorage.setItem('tw_cliente', JSON.stringify(cliente));
   await atualizarCartao();
 }
 
-async function mostrarCodigo(nome, whats) {
+async function mostrarCodigo(nome, whats, dados) {
+  const temEmail = !!(dados && dados.tem_email && dados.email);
   if (pendenteCodigo && pendenteCodigo.whatsapp === whats &&
       $('codigo-box').style.display === 'block') return;
-  pendenteCodigo = {nome, whatsapp: whats};
+  pendenteCodigo = {nome, whatsapp: whats,
+                    email: temEmail ? dados.email : null, temEmail};
+  modoCodigo = temEmail ? 'email' : 'barbeiro';
   $('cartao').style.display = 'none';
   $('codigo-box').style.display = 'block';
   $('codigo-msg').textContent = '';
+  $('codigo-input').value = '';
+  $('codigo-email-area').style.display = temEmail ? 'block' : 'none';
+  $('codigo-sem-email').style.display = temEmail ? 'block' : 'none';
+  $('codigo-barbeiro-area').style.display = temEmail ? 'none' : 'block';
+  if (temEmail)
+    $('codigo-email-mascarado').textContent = dados.email_mascarado || '';
   $('pedir-codigo-wa').href = waLink(
     `Olá! Sou ${nome}, preciso do código para abrir meu cartão da Barbearia TW.`);
-  // Gera o código no sistema: o barbeiro vê na busca dele e te manda.
-  await db.rpc('solicitar_codigo', {p_nome:nome, p_whats:whats});
+  if (!temEmail) gerarCodigoBarbeiro();
   document.querySelector('#cadastro').scrollIntoView({behavior:'smooth'});
 }
-$('pedir-codigo-wa').addEventListener('click', () => {
+// Código reserva: o barbeiro vê na busca dele e manda no WhatsApp.
+function gerarCodigoBarbeiro() {
   if (pendenteCodigo)
     db.rpc('solicitar_codigo', {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp});
-});
+}
+$('btn-sem-acesso-email').onclick = () => {
+  modoCodigo = 'barbeiro';
+  $('codigo-barbeiro-area').style.display = 'block';
+  $('codigo-sem-email').style.display = 'none';
+  gerarCodigoBarbeiro();
+};
+$('pedir-codigo-wa').addEventListener('click', gerarCodigoBarbeiro);
+$('btn-enviar-codigo-email').onclick = async () => {
+  if (!pendenteCodigo || !pendenteCodigo.email) return;
+  modoCodigo = 'email';
+  $('codigo-msg').textContent = 'Enviando código para o seu e-mail…';
+  const {error} = await db.auth.signInWithOtp({
+    email: pendenteCodigo.email, options: {shouldCreateUser: true}});
+  $('codigo-msg').textContent = error
+    ? 'Não deu para enviar agora. Aguarde 1 minuto e toque de novo, ou peça o código ao barbeiro.'
+    : 'Código enviado! Olhe seu e-mail (e a caixa de spam) e digite os 6 dígitos aqui.';
+  if (!error) $('codigo-input').focus();
+};
 $('btn-confirmar-codigo').onclick = async () => {
   if (!pendenteCodigo) return;
   const codigo = digitos($('codigo-input').value);
   if (codigo.length !== 6) { $('codigo-msg').textContent = 'Digite o código de 6 dígitos.'; return; }
+  if (modoCodigo === 'email' && pendenteCodigo.email) {
+    $('codigo-msg').textContent = 'Conferindo o código…';
+    const {error: erroOtp} = await db.auth.verifyOtp({
+      email: pendenteCodigo.email, token: codigo, type: 'email'});
+    if (erroOtp) {
+      $('codigo-msg').textContent =
+        'Código incorreto ou vencido. Toque em enviar de novo ou peça o código ao barbeiro.';
+      return;
+    }
+    const {data, error} = await db.rpc('liberar_dispositivo_email',
+      {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp});
+    await db.auth.signOut();
+    if (error || !data.ok) {
+      $('codigo-msg').textContent = 'Não deu certo liberar este celular — peça o código ao barbeiro.';
+      return;
+    }
+    await codigoAceito(data);
+    return;
+  }
   const {data, error} = await db.rpc('confirmar_codigo',
     {p_nome:pendenteCodigo.nome, p_whats:pendenteCodigo.whatsapp, p_codigo:codigo});
   if (error || !data.ok) {
@@ -247,16 +323,39 @@ $('btn-confirmar-codigo').onclick = async () => {
       : 'Código incorreto — confira e tente de novo.';
     return;
   }
+  await codigoAceito(data);
+};
+async function codigoAceito(data) {
   salvarDispositivo(pendenteCodigo.whatsapp, data.dispositivo_token);
   cliente = {id:data.cliente_id, nome:pendenteCodigo.nome,
-             whatsapp:pendenteCodigo.whatsapp, codigo:data.codigo_indicacao};
+             whatsapp:pendenteCodigo.whatsapp, codigo:data.codigo_indicacao,
+             email:data.email || pendenteCodigo.email || null};
   localStorage.setItem('tw_cliente', JSON.stringify(cliente));
   $('nome').value = cliente.nome; $('whats').value = cliente.whatsapp;
+  if (cliente.email) $('email').value = cliente.email;
   $('codigo-box').style.display = 'none';
   pendenteCodigo = null;
   await atualizarCartao();
-};
+}
 
+$('btn-salvar-email').onclick = async () => {
+  if (!cliente) return;
+  const email = $('email-cartao').value.trim();
+  if (!emailOk(email)) { $('email-msg').textContent = 'Confira o e-mail: parece incompleto.'; return; }
+  const {data, error} = await db.rpc('salvar_email',
+    {p_cliente:cliente.id, p_nome:cliente.nome, p_whats:cliente.whatsapp,
+     p_dispositivo:tokenDispositivo(cliente.whatsapp), p_email:email});
+  if (error || !data.ok) {
+    $('email-msg').textContent = data && data.erro === 'email_invalido'
+      ? 'Confira o e-mail: parece incompleto.'
+      : 'Não deu certo salvar — tente de novo.';
+    return;
+  }
+  cliente.email = data.email;
+  localStorage.setItem('tw_cliente', JSON.stringify(cliente));
+  $('email').value = data.email;
+  $('email-msg').textContent = 'E-mail salvo! Da próxima vez o código cai direto nele. ✅';
+};
 $('foto-input').addEventListener('change', async ev => {
   const arq = ev.target.files && ev.target.files[0];
   if (!arq || !cliente) return;
@@ -316,7 +415,7 @@ async function atualizarCartao() {
     {p_cliente:cliente.id, p_nome:cliente.nome, p_whats:cliente.whatsapp,
      p_dispositivo:tokenDispositivo(cliente.whatsapp)});
   if (!error && data && data.erro === 'codigo_necessario') {
-    mostrarCodigo(cliente.nome, cliente.whatsapp); return;
+    mostrarCodigo(cliente.nome, cliente.whatsapp, data); return;
   }
   if (error || !data.ok) { mostrarDadosIncorretos(); return; }
   $('codigo-box').style.display = 'none';
@@ -327,6 +426,12 @@ async function atualizarCartao() {
   if (temFoto) $('cartao-foto').src = data.foto;
   $('foto-label').textContent = temFoto
     ? '📸 Trocar minha foto' : '📸 Adicionar minha foto (segurança)';
+  cliente.email = data.email || null;
+  $('email-cartao').value = data.email || '';
+  $('email-dica').textContent = data.email
+    ? 'Código automático vai para ' + (data.email_mascarado || data.email) +
+      ' quando você abrir o cartão em outro celular.'
+    : '⚠️ Adicione seu e-mail para receber o código automático da próxima vez, sem precisar pedir ao barbeiro.';
   const todosTipos = data.carimbo_tipos || [];
   const qtdSelos = Math.min(Math.max(data.carimbos, 0), 10);
   const tipos = qtdSelos ? todosTipos.slice(-qtdSelos) : [];
