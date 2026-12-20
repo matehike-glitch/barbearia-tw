@@ -258,6 +258,43 @@ function historicoHtml(hist) {
 let clientesCache = [];
 let clientesExpandido = false;
 const clientesAbertos = new Set(); // cliente_id com cartão aberto (accordion)
+let ativandoId = null; // assinatura aguardando "Sim, ativar"
+let ativarErro = '';
+let assinantesMsg = '';
+// Botão ativar com confirmação na tela (confirm() bloqueado no navegador interno).
+function ativarHtml(id, nome) {
+  if (!id) return '';
+  if (ativandoId !== id)
+    return `<br><button class="btn btn-gold btn-sm" data-ativar-assinatura="${id}">✅ Ativar assinatura</button>`;
+  return `<div class="confirm-box"><b>Ativar a assinatura de ${escHtml(nome)} mesmo?</b><br>
+    <small>Fica ativa e paga por 1 mês a partir de hoje (cortes usados mantidos).
+    Outra assinatura ativa/pendente dele é cancelada.</small>
+    ${ativarErro ? `<br><span class="msg-erro">${escHtml(ativarErro)}</span>` : ''}
+    <br><button class="btn btn-gold btn-sm" data-confirmar-ativar="${id}">Sim, ativar</button>
+    <button class="btn btn-ghost btn-sm" data-cancelar-ativar="1">Cancelar</button></div>`;
+}
+function ligarBotoesAtivar(raiz) {
+  raiz.querySelectorAll('[data-ativar-assinatura]').forEach(btn =>
+    btn.onclick = () => { ativandoId = btn.dataset.ativarAssinatura; ativarErro = '';
+      renderAssinantes(); renderClientes(); });
+  raiz.querySelectorAll('[data-cancelar-ativar]').forEach(btn =>
+    btn.onclick = () => { ativandoId = null; ativarErro = '';
+      renderAssinantes(); renderClientes(); });
+  raiz.querySelectorAll('[data-confirmar-ativar]').forEach(btn =>
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = 'Ativando…';
+      const {data, error} = await db.rpc('chefe_ativar_assinatura',
+        {p_token: sessao.token, p_assinatura: btn.dataset.confirmarAtivar});
+      if (error || !data || !data.ok) {
+        ativarErro = 'Não deu para ativar: ' + ((data && data.erro) || 'tente de novo');
+        renderAssinantes(); renderClientes(); return;
+      }
+      ativandoId = null; ativarErro = '';
+      assinantesMsg = '✅ Assinatura ativada! Já aparece na aba Ativos.';
+      abaAssinantes = 'ativo';
+      listar();
+    });
+}
 function assinaturaClienteHtml(c) {
   const a = c.assinatura;
   if (!a) return '<br><small class="mut">Sem assinatura.</small>';
@@ -270,7 +307,8 @@ function assinaturaClienteHtml(c) {
   return `<br><small>${rotulo}<br>
     Plano: <b>${escHtml(a.plano)}</b> · ${brl(a.preco)}/mês · Barbeiro: ${escHtml(a.barbeiro)}<br>
     Cortes usados: ${a.cortes_usados}${a.cortes_mes ? ' de ' + a.cortes_mes : ' (ilimitado)'}${a.fim
-      ? ' · válido até ' + new Date(a.fim).toLocaleDateString('pt-BR') : ''}</small>`;
+      ? ' · válido até ' + new Date(a.fim).toLocaleDateString('pt-BR') : ''}</small>
+    ${ativa ? '' : ativarHtml(a.id, c.nome)}`;
 }
 let clienteConfirmandoApagar = null; // cliente_id aguardando "Sim, apagar"
 let clienteApagarErro = '';
@@ -364,6 +402,7 @@ function renderClientes() {
     btn.onclick = () => { clienteConfirmandoApagar = null; clienteApagarErro = ''; renderClientes(); });
   $('lista-clientes').querySelectorAll('[data-gerar-codigo]').forEach(btn =>
     btn.onclick = () => gerarCodigo(btn));
+  ligarBotoesAtivar($('lista-clientes'));
   const btnMais = $('clientes-ver-mais');
   if (btnMais) btnMais.onclick = () => { clientesExpandido = !clientesExpandido; renderClientes(); };
 }
@@ -373,7 +412,8 @@ let abaAssinantes = 'ativo';
 // Situação de cada assinatura: ativo (pago e dentro da validade),
 // pendente (aguardando confirmar pagamento) ou vencido/pausado.
 function situacaoAssinatura(a) {
-  const vencida = a.status !== 'ativa' || (a.fim && new Date(a.fim) <= new Date());
+  if (a.status === 'pendente') return 'pendente';
+  const vencida = a.status !== 'ativa' || !a.fim || new Date(a.fim) <= new Date();
   if (vencida) return 'vencido';
   return a.pagamento_status === 'pago' ? 'ativo' : 'pendente';
 }
@@ -410,7 +450,9 @@ function renderAssinantes() {
       pendente: 'Nenhum pagamento pendente.',
       vencido: 'Nenhum assinante inativo.'
     };
-    $('lista-assinaturas').innerHTML = `<p class="mut">${termo
+    $('lista-assinaturas').innerHTML = (assinantesMsg
+      ? '<p class="msg-ok">' + escHtml(assinantesMsg) + '</p>' : '') +
+      `<p class="mut">${termo
       ? 'Nenhum assinante com esse nome nesta aba.'
       : vazios[abaAssinantes]}</p>`;
     return;
@@ -419,6 +461,7 @@ function renderAssinantes() {
                   pendente: '<span class="st-pendente">● Pagamento pendente</span>',
                   vencido: '<span class="st-vencido">● Inativo — vencido/pausado</span>'};
   $('lista-assinaturas').innerHTML =
+    (assinantesMsg ? '<p class="msg-ok">' + escHtml(assinantesMsg) + '</p>' : '') +
     (abaAssinantes === 'pendente' && !termo
       ? '<p class="mut">⏳ Aguardando confirmação de pagamento — sem comprovante, some do painel em 30 minutos.</p>' : '') +
     achados.map(a => {
@@ -431,8 +474,10 @@ function renderAssinantes() {
     Confira no extrato da InfinitePay (nome e valor) ou no comprovante do WhatsApp antes de confirmar.</small>` : ''}</span>
     ${sit === 'pendente'
       ? `<button class="btn btn-gold btn-sm" onclick="confirmarPago('${a.id}')">Conferi — confirmar pagamento</button>` : ''}
+    ${sit === 'vencido' ? ativarHtml(a.id, a.cliente) : ''}
     </div>`;
   }).join('');
+  ligarBotoesAtivar($('lista-assinaturas'));
 }
 $('busca-assinante').addEventListener('input', renderAssinantes);
 document.querySelectorAll('[data-aba-assinantes]').forEach(botao => {
@@ -451,7 +496,10 @@ async function listar() {
 }
 window.confirmarPago = async id => {
   const {data} = await db.rpc('chefe_confirmar_pagamento', {p_token: sessao.token, p_assinatura: id});
-  alert(data && data.ok ? 'Pagamento confirmado! Plano ativo e indicação 👥 creditada se houver.' : 'Não deu certo.');
+  assinantesMsg = data && data.ok
+    ? '✅ Pagamento confirmado! Plano ativo e indicação 👥 creditada se houver.'
+    : 'Não deu certo — tente de novo.';
+  if (data && data.ok) abaAssinantes = 'ativo';
   listar();
 };
 window.desativar = (btn, id) => {

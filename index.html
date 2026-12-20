@@ -515,7 +515,11 @@ async function atualizarCartao() {
       <span class="pill g">✓ PODE CORTAR</span>
       <h3>★ Assinante ${a.plano} — ativo</h3>
       <p>Barbeiro: <b>${a.barbeiro}</b><br>
-      ${a.cortes_mes ? `${a.cortes_usados} de ${a.cortes_mes} cortes usados neste mês` : 'Cortes ilimitados neste mês'}</p></div>`;
+      ${a.cortes_mes ? `${a.cortes_usados} de ${a.cortes_mes} cortes usados neste mês` : 'Cortes ilimitados neste mês'}</p></div>`
+      + (data.pendente ? `<div class="box">
+        <h3>Novo plano ${data.pendente.plano} — pagamento pendente</h3>
+        <p>Valor: <b>${brl(data.pendente.preco)}</b>. Já pagou? Envie o comprovante para o barbeiro conferir e ativar o novo plano (o atual continua valendo até lá).</p>
+        <button type="button" class="btn btn-wa" onclick="enviarComprovante('${comprovanteLink(data.nome, data.pendente.plano, data.pendente.preco)}')">Já paguei — enviar comprovante no WhatsApp</button></div>` : '');
   } else if (a.pagamento_status !== 'pago') {
     const valor = a.preco ?? (planos.find(pl => pl.nome === a.plano) || {}).preco ?? 0;
     $('assinatura-box').innerHTML = `<div class="box red">
