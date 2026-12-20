@@ -25,6 +25,12 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #3a3220;backgr
 .box.red{border:2px solid var(--red);background:#2a0d0a;display:block}
 #reader{border-radius:16px;overflow:hidden}
 a{color:var(--gold)}
+.cliente{border-radius:16px;padding:16px;margin:12px 0;border:1px solid #3a3220;background:#100e0a}
+.cliente.verde{border:2px solid var(--green);background:#06240f}
+.cliente.vermelho{border:2px solid var(--red);background:#2a0d0a}
+.cliente h3{margin:0 0 6px}
+.status-ok{color:var(--green);font-weight:800}
+.status-nao{color:var(--red);font-weight:800}
 </style>
 </head>
 <body>
@@ -45,6 +51,9 @@ a{color:var(--gold)}
   <section id="tela-modo" style="display:none">
     <div class="card">
       <p>Logado como <b class="gold" id="logado-nome"></b> <span class="mut">(sessão de 12 horas)</span></p>
+      <label for="busca">🔍 Buscar cliente pelo nome</label>
+      <input id="busca" type="search" placeholder="Digite o nome do cliente…" autocomplete="off">
+      <div id="busca-resultados"></div>
       <button class="btn btn-gold" id="btn-camera">📷 Ler QR Code do cliente</button>
       <div id="reader"></div>
       <label for="manual-nome">Ou carimbo manual — nome do cliente</label>
@@ -147,6 +156,51 @@ $('btn-bonus').onclick = async () => {
   }
   resultado(true, `<h3>👥 Bônus de indicação carimbado!</h3><p>Para <b>${data.cliente}</b>.</p>`);
 };
+
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let buscaTimer = null;
+$('busca').addEventListener('input', () => {
+  clearTimeout(buscaTimer);
+  const termo = $('busca').value.trim();
+  if (termo.length < 2) { $('busca-resultados').innerHTML = ''; return; }
+  buscaTimer = setTimeout(() => buscarClientes(termo), 350);
+});
+async function buscarClientes(termo) {
+  const box = $('busca-resultados');
+  box.innerHTML = '<p class="mut">Buscando…</p>';
+  const {data, error} = await db.rpc('buscar_clientes', {p_token: sessao.token, p_termo: termo});
+  if (error || !data.ok) {
+    box.innerHTML = '<p class="mut">' + esc(error ? error.message : data.erro) + '</p>'; return;
+  }
+  if (!data.clientes.length) {
+    box.innerHTML = '<p class="mut">Nenhum cliente com esse nome.</p>'; return;
+  }
+  box.innerHTML = data.clientes.map(c => {
+    const a = c.assinatura;
+    if (!a) return `<div class="cliente">
+      <h3>${esc(c.nome)}</h3>
+      <p class="mut">Sem assinatura · ${c.carimbos} de 10 carimbos</p>
+      <button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar ✂️ (serviço avulso)</button></div>`;
+    const cortes = a.cortes_mes == null
+      ? `${a.cortes_usados} cortes usados · ilimitado`
+      : `${a.cortes_usados} de ${a.cortes_mes} cortes usados · restam ${a.cortes_restantes}`;
+    const validade = a.fim ? new Date(a.fim).toLocaleDateString('pt-BR') : '—';
+    const info = `<p>Plano <b>${esc(a.plano)}</b> · Barbeiro: <b>${esc(a.barbeiro)}</b><br>
+      ${cortes}<br>Válido até ${validade} · ${c.carimbos} de 10 carimbos</p>`;
+    if (a.pode_cortar_comigo) return `<div class="cliente verde">
+      <h3>${esc(c.nome)}</h3>
+      <p class="status-ok">✓ Assinatura ativa — pode cortar</p>${info}
+      <button class="btn btn-gold" data-carimbar="${c.cliente_id}">Carimbar ✂️</button></div>`;
+    return `<div class="cliente vermelho">
+      <h3>${esc(c.nome)}</h3>
+      <p class="status-nao">✕ Não pode cortar</p>
+      <p>${esc(a.motivo)}</p>${info}</div>`;
+  }).join('');
+  box.querySelectorAll('[data-carimbar]').forEach(btn =>
+    btn.onclick = async () => { await carimbarCliente(btn.dataset.carimbar); buscarClientes($('busca').value.trim()); });
+}
+
 carregar();
 </script>
 </body>
