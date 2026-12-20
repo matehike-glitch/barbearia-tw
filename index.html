@@ -248,9 +248,10 @@ $('confirmar-assinatura').onclick = async () => {
   const {data, error} = await db.rpc('assinar', {p_cliente:cliente.id, p_nome:cliente.nome,
     p_whats:cliente.whatsapp, p_plano:planoEscolhido.id, p_barbeiro:barbeiroEscolhido});
   if (error || !data.ok) { $('modal-msg').textContent = 'Dados incorretos — confira nome e WhatsApp.'; return; }
-  $('modal-msg').innerHTML = data.infinitepay_link
-    ? `Assinatura criada! <a class="gold" href="${data.infinitepay_link}" target="_blank">Pagar na InfinitePay</a> — assim que o pagamento confirmar, seu plano fica verde.`
-    : 'Assinatura criada! Combine o pagamento com a barbearia pelo WhatsApp — assim que confirmar, seu plano fica verde.';
+  const linkPagamento = data.pagamento_link || planoEscolhido.pagamento_link || '';
+  $('modal-msg').innerHTML = linkPagamento
+    ? `Assinatura criada! <a class="gold" href="${linkPagamento.replace(/"/g,'&quot;')}" target="_blank" rel="noopener">Pagar na InfinitePay</a> — assim que o pagamento confirmar, seu plano fica verde.`
+    : `Assinatura criada! <a class="gold" href="${waLink('Olá! Sou ' + cliente.nome + ' e acabei de assinar o plano ' + planoEscolhido.nome + ' (' + brl(planoEscolhido.preco) + '/mês) pelo app. Como faço o pagamento?')}" target="_blank" rel="noopener">Combinar o pagamento pelo WhatsApp</a> — assim que confirmar, seu plano fica verde.`;
   await atualizarCartao();
 };
 $('btn-cartao').onclick = () => abrirCartao(null);

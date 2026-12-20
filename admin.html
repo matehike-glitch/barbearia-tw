@@ -47,7 +47,7 @@ a{color:var(--gold)}
 
     <div class="card">
       <h2>Planos de assinatura</h2>
-      <p class="mut">Edite nome, preço e tudo que acompanha cada assinatura.</p>
+      <p class="mut">Edite nome, preço, tudo que acompanha cada assinatura e o link de pagamento de cada plano (cada plano tem o seu valor).</p>
       <div id="planos-edit"></div>
       <button class="btn btn-gold" id="salvar-planos">Salvar planos</button>
     </div>
@@ -61,7 +61,6 @@ a{color:var(--gold)}
       <label for="horario">Horário</label><input id="horario">
       <label for="endereco">Endereço</label><input id="endereco">
       <label for="premio">Prêmio do cartão (10 carimbos)</label><input id="premio">
-      <label for="infinitepay">Link de pagamento InfinitePay (opcional)</label><input id="infinitepay" placeholder="https://...">
       <button class="btn btn-gold" id="salvar-config">Salvar</button>
     </div>
 
@@ -141,6 +140,8 @@ async function mostrarPainel() {
       <input data-campo="cortes_mes" type="number" step="1" min="1" value="${pl.cortes_mes ?? ''}" placeholder="Ilimitado">
       <label>Selo (ex.: Mais escolhido)</label>
       <input data-campo="selo" value="${esc(pl.selo)}">
+      <label>Link de pagamento deste plano (InfinitePay)</label>
+      <input data-campo="pagamento_link" type="url" inputmode="url" placeholder="https://..." value="${esc(pl.pagamento_link || '')}">
       <label><input data-campo="destaque" type="checkbox" style="width:auto" ${pl.destaque ? 'checked' : ''}> Plano em destaque</label>
     </div>`).join('');
   if (c) {
@@ -148,7 +149,6 @@ async function mostrarPainel() {
     $('promo-titulo').value = c.promo_titulo; $('promo-texto').value = c.promo_texto;
     $('promo-validade').value = c.promo_validade; $('horario').value = c.horario;
     $('endereco').value = c.endereco; $('premio').value = c.premio;
-    $('infinitepay').value = c.infinitepay_link || '';
   }
   const funcs = (b || []).filter(x => !x.chefe);
   $('lista-barbeiros').innerHTML = funcs.length ? funcs.map(x => `
@@ -196,6 +196,7 @@ $('salvar-planos').onclick = async () => {
         beneficios: campo('beneficios').value.split('\n').map(x => x.trim()).filter(Boolean),
         cortes_mes: cortes === '' ? null : Number(cortes),
         selo: campo('selo').value.trim(),
+        pagamento_link: campo('pagamento_link').value.trim(),
         destaque: campo('destaque').checked
       }});
     if (error || !data || !data.ok) {
@@ -212,7 +213,7 @@ $('salvar-config').onclick = async () => {
     promo_ativa: $('promo-ativa').checked, promo_titulo: $('promo-titulo').value,
     promo_texto: $('promo-texto').value, promo_validade: $('promo-validade').value,
     horario: $('horario').value, endereco: $('endereco').value,
-    premio: $('premio').value, infinitepay_link: $('infinitepay').value
+    premio: $('premio').value
   }});
   alert(data && data.ok ? 'Salvo! Já vale para todos.' : 'Não deu certo.');
 };
