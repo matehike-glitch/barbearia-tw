@@ -125,10 +125,19 @@ $('btn-entrar').onclick = async () => {
   sessao = data; localStorage.setItem('tw_sessao', JSON.stringify(sessao));
   mostrarModo();
 };
+let buscaLinkFeita = false;
 function mostrarModo() {
   $('tela-login').style.display = 'none';
   $('tela-modo').style.display = 'block';
   $('logado-nome').textContent = sessao.nome + (sessao.chefe ? ' (chefe)' : '');
+  // Link vindo da mensagem do cliente (?busca=Nome): já abre no cartão dele.
+  const termoLink = (new URLSearchParams(location.search).get('busca') || '').trim();
+  if (termoLink && !buscaLinkFeita) {
+    buscaLinkFeita = true;
+    $('busca').value = termoLink;
+    buscarClientes(termoLink);
+    $('busca').scrollIntoView({behavior:'smooth', block:'center'});
+  }
 }
 $('btn-bloquear').onclick = () => { localStorage.removeItem('tw_sessao'); location.reload(); };
 

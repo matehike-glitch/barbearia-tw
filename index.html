@@ -578,7 +578,8 @@ async function atualizarCartao() {
   }
   $('qrcode').innerHTML = '';
   new QRCode($('qrcode'), {text: cliente.id, width:180, height:180});
-  $('pedir-carimbo').href = waLink(`Olá! Sou ${cliente.nome}, do cartão fidelidade da Barbearia TW. Vim cortar e quero meu carimbo!`);
+  const linkCarimbo = 'https://barbearia-tw.vercel.app/barbeiro.html?busca=' + encodeURIComponent(cliente.nome);
+  $('pedir-carimbo').href = waLink(`Olá! Sou ${cliente.nome}, do cartão fidelidade da Barbearia TW. Vim cortar e quero meu carimbo!\n\nCarimbar aqui: ${linkCarimbo}`);
   const link = location.origin + location.pathname + '?indicacao=' + cliente.codigo;
   $('indicar-wa').href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(
     `Fala! Indico a Barbearia TW pra você: planos mensais de corte e cartão fidelidade. Assina pelo meu link: ${link}`);
